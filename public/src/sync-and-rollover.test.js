@@ -64,6 +64,51 @@ test("diffTopLevel: changed, added and removed fields; key order is irrelevant",
   assert.deepEqual(storage.diffTopLevel(undefined, { a: 1 }), { changed: ["a"], removed: [] });
 });
 
+test("diffTopLevel: a never-persisted field that is blank is not a change (fresh device must not blank out the server)", () => {
+  // what a device with empty storage holds after load: registerChecklistCard
+  // added a blank card for every card on the page, then the user edited one.
+  const blank = { type: "checklist", items: [], smoke: false };
+  const next = { work: blank, home: card(["Milk"]), planner: blank, __ui: {}, __folderHeaders: {}, __smokes: 0, __lastModified: 5 };
+  assert.deepEqual(storage.diffTopLevel(undefined, next).changed.sort(), ["__lastModified", "home"]);
+  // ...but really clearing a card that WAS persisted still counts
+  const cleared = storage.diffTopLevel({ work: card(["a"]) }, { work: blank });
+  assert.deepEqual(cleared.changed, ["work"]);
+  // and a card with a flag or an item is not blank
+  assert.equal(storage.isBlank({ type: "checklist", items: [], smoke: true }), false);
+  assert.equal(storage.isBlank(card(["x"])), false);
+  assert.equal(storage.isBlank({ type: "checklist", items: [{ text: "", done: false }], smoke: false }), true);
+});
+
+test("ensureEmptyDay-style save of an all-blank day owes nothing to the server", async () => {
+  const seen = [];
+  storage.onSave((key, prev, next) => { if (key === "planner:2031-01-02") seen.push(storage.diffTopLevel(prev, next)); });
+  const blank = { type: "checklist", items: [], smoke: false };
+  storage.saveJSON("planner:2031-01-02", { work: blank, home: blank, planner: blank });
+  assert.deepEqual(seen, [{ changed: [], removed: [] }]);
+});
+
+test("planner date: a device that only has its own default takes the household's date; a chosen newer one is kept", () => {
+  const sync = storage.planBaseDateSync;
+  const old = "2026-12-08T00:00:00.000Z", now = "2026-12-18T00:00:00.000Z";
+  assert.equal(sync({ localISO: now, remoteISO: old, localIsDefault: true }), "adopt");   // new phone
+  assert.equal(sync({ localISO: now, remoteISO: old, localIsDefault: false }), "push");   // we advanced; remote is stale
+  assert.equal(sync({ localISO: old, remoteISO: now, localIsDefault: false }), "adopt");  // other device advanced
+  assert.equal(sync({ localISO: old, remoteISO: old }), "ignore");
+  assert.equal(sync({ localISO: null, remoteISO: old }), "adopt");
+  assert.equal(sync({ localISO: now, remoteISO: "garbage" }), "ignore");
+  assert.equal(sync({ localISO: now, remoteISO: undefined }), "ignore");
+});
+
+test("getPlannerDate marks an invented date as a default; setBaseDate clears the mark", () => {
+  store.delete("planner:baseDate"); store.delete(storage.BASE_DATE_AUTO_KEY);
+  storage.getPlannerDate(0);
+  assert.equal(localStorage.getItem(storage.BASE_DATE_AUTO_KEY), "1");
+  storage.setBaseDate(new Date(2026, 11, 20));              // End Day / Jump / adopting a remote date
+  assert.equal(localStorage.getItem(storage.BASE_DATE_AUTO_KEY), null);
+  storage.getPlannerDate(0);                                // a stored date is not re-marked
+  assert.equal(localStorage.getItem(storage.BASE_DATE_AUTO_KEY), null);
+});
+
 test("daysBetween counts calendar days and ignores time of day", () => {
   assert.equal(storage.daysBetween(new Date(2026, 11, 8, 23, 59), new Date(2026, 11, 18, 0, 1)), 10);
   assert.equal(storage.daysBetween(new Date(2026, 11, 18), new Date(2026, 11, 18, 23)), 0);

@@ -17,7 +17,7 @@ import { isEndingDay } from "./endday.js";
 import { handleDrawerRemoteChange } from "./drawer.js";
 import {
   dayKey, GLOBAL_NOTES_KEY, GLOBAL_COUNTDOWN_KEY, DRAWER_KEY, TEMPLATES_KEY,
-  getPlannerDate, ymd,
+  getPlannerDate, ymd, BASE_DATE_AUTO_KEY, planBaseDateSync,
   onSave, seedCache, peekCache, stableStringify, debounce, loadLocal, diffTopLevel, persistQuiet,
   templatesToDoc, templatesFromDoc, mergeTemplates,
 } from "./storage.js";
@@ -175,20 +175,21 @@ const liveRefreshDebounced = debounce(attemptLiveRefresh, 250);
 async function syncBaseDate(user) {
   const ref = doc(db, "users", user.uid, "meta", "baseDate");
 
-  const asMs = (iso) => new Date(iso).getTime();
-
   // The planner date only ever moves forward (End Day, Jump to today). A remote
   // value that is older than ours is a stale or never-delivered write, not an
   // instruction: adopting it would silently undo the day we just advanced to, so
-  // push ours up instead.
+  // push ours up instead. The exception is a device that never had a date of its
+  // own (a new phone, cleared storage): its "today" is only a default, so it takes
+  // the household's date instead of dragging everyone forward to it.
   function applyRemote(remoteISO) {
     const localISO = localStorage.getItem("planner:baseDate");
-    if (!remoteISO || remoteISO === localISO || !Number.isFinite(asMs(remoteISO))) return;
-    if (localISO && Number.isFinite(asMs(localISO)) && asMs(remoteISO) <= asMs(localISO)) {
-      pushBaseDateToRemote().catch(() => { });
-      return;
-    }
+    const action = planBaseDateSync({
+      localISO, remoteISO, localIsDefault: localStorage.getItem(BASE_DATE_AUTO_KEY) === "1",
+    });
+    if (action === "push") pushBaseDateToRemote().catch(() => { });
+    if (action !== "adopt") return;
     localStorage.setItem("planner:baseDate", remoteISO);
+    localStorage.removeItem(BASE_DATE_AUTO_KEY);
     location.reload();
   }
 

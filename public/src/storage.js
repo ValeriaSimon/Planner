@@ -7,6 +7,12 @@ export function ymd(d) {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 }
 
+// Set while planner:baseDate is only this device's default ("today", filled in
+// because nothing was stored yet) rather than a date someone chose. A device in
+// that state must take the household's real planner date when it signs in, not
+// push its own default over it.
+export const BASE_DATE_AUTO_KEY = "planner:baseDateAuto";
+
 // Base day anchor. End Day bumps this by one.
 export function getBaseDate() {
   const s = localStorage.getItem("planner:baseDate");
@@ -18,12 +24,14 @@ export function setBaseDate(d) {
   const dd = new Date(d);
   dd.setHours(0, 0, 0, 0);
   localStorage.setItem("planner:baseDate", dd.toISOString());
+  localStorage.removeItem(BASE_DATE_AUTO_KEY); // a deliberate choice, not a default
 }
 export function getPlannerDate(offset = 0) {
   let base = getBaseDate();
   if (!base) {
     base = new Date();
     setBaseDate(base);
+    localStorage.setItem(BASE_DATE_AUTO_KEY, "1");
   }
   const d = new Date(base);
   d.setDate(d.getDate() + offset);
@@ -40,6 +48,17 @@ export function daysBetween(from, to) {
 // break this is the number of End Day clicks you'd otherwise need.
 export function daysBehindToday(now = new Date()) {
   return daysBetween(getPlannerDate(0), now);
+}
+// What to do with the planner date another device published. The date only moves
+// forward, so an older remote value is a stale write ("push" ours back up), except
+// when ours is merely this device's default: then the household's date wins.
+// Returns "adopt", "push" or "ignore".
+export function planBaseDateSync({ localISO, remoteISO, localIsDefault = false }) {
+  const r = new Date(remoteISO).getTime();
+  if (!remoteISO || !Number.isFinite(r) || remoteISO === localISO) return "ignore";
+  const l = localISO ? new Date(localISO).getTime() : NaN;
+  if (!Number.isFinite(l) || localIsDefault) return "adopt";
+  return r > l ? "adopt" : "push";
 }
 export function dayKey(offset = 0) {
   return `planner:${ymd(getPlannerDate(offset))}`;
@@ -142,9 +161,24 @@ export function mergeTemplates(local, remote) {
 
 // Top-level field diff between two day objects: which fields to write and which
 // to delete. Pure, so the sync layer's patch logic is testable without Firestore.
+// A value that says nothing: empty, or a card with no items and no flags set,
+// like the blank card registerChecklistCard puts on the day for every card on the
+// page at load. When a field was never persisted locally, a blank one is not a
+// change worth sending: the server may hold real data for that field that this
+// device just hasn't received yet, and a blank would overwrite it.
+export function isBlank(v) {
+  if (v == null || v === "" || v === false || v === 0) return true;
+  if (Array.isArray(v)) return v.every(isBlank);
+  if (typeof v === "object") return Object.entries(v).every(([k, x]) => k === "type" || isBlank(x));
+  return false;
+}
+
 export function diffTopLevel(prev, next) {
   const p = prev || {}, n = next || {};
-  const changed = Object.keys(n).filter(k => stableStringify(p[k]) !== stableStringify(n[k]));
+  const changed = Object.keys(n).filter(k => {
+    if (p[k] === undefined && isBlank(n[k])) return false;
+    return stableStringify(p[k]) !== stableStringify(n[k]);
+  });
   const removed = Object.keys(p).filter(k => !(k in n));
   return { changed, removed };
 }
