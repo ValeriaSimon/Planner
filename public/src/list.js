@@ -6,7 +6,7 @@
 import * as state from "./state.js";
 import { parseEntries, parseItemAndTags, normalizeFolderPath, capFirst, norm, regroupByFolder } from "./parsing.js";
 import { placeCaretEnd } from "./dom.js";
-import { renderCard } from "./render.js";
+import { renderCard, holdRowOrder, releaseRowOrder } from "./render.js";
 import { makeSortable, makeCardDropTarget } from "./dragdrop.js";
 import { moveBetweenCards, cardAliases, placeEntry } from "./cards.js";
 import { isCounter, step, setCount } from "./counter.js";
@@ -238,6 +238,20 @@ export function wireList(root, { checkable }) {
     const prioBtn = e.target.closest('[data-role="priority"]');
     if (prioBtn) {
       const id = prioBtn.closest("li[data-item-id]")?.dataset.itemId;
+      // Keep rows where they are until the next click elsewhere, so clicking the
+      // badge again (or anything else) hits what you aimed at.
+      holdRowOrder(root);
+      if (!root.__holdAbort) {
+        const ctl = (root.__holdAbort = new AbortController());
+        document.addEventListener("click", (ev) => {
+          // composedPath: the clicked badge has already been re-rendered away by now.
+          const path = ev.composedPath();
+          if (path.includes(root) && path.some((n) => n.dataset?.role === "priority")) return;
+          ctl.abort();
+          root.__holdAbort = null;
+          setTimeout(() => releaseRowOrder(root), 0);
+        }, { signal: ctl.signal });
+      }
       mutateItems((items) => {
         const item = items.find(it => it.id === id);
         if (!item) return;
@@ -293,6 +307,9 @@ export function wireList(root, { checkable }) {
 
   makeSortable(list, {
     onReorder(movedId, newFolder, orderedIds) {
+      root.__holdAbort?.abort();
+      root.__holdAbort = null;
+      releaseRowOrder(root);
       mutateItems((items, { ensureFolder }) => {
         const byId = new Map(items.map(it => [it.id, it]));
         const moved = byId.get(movedId);

@@ -162,13 +162,13 @@
 
       <section class="card glass" data-checklist data-key="home">
         <div class="card-head">
-          <h3 class="card-title">Home</h3>
-          <button type="button" class="caret push" aria-label="Collapse or expand Home">
+          <h3 class="card-title">Home &amp; Personal</h3>
+          <button type="button" class="caret push" aria-label="Collapse or expand Home &amp; Personal">
             <i class="fa-solid fa-caret-up collapseCardCaret"></i>
           </button>
         </div>
         <form class="card-form" data-checklist-form>
-          <input type="text" data-checklist-input autocomplete="off" aria-label="Add to Home" />
+          <input type="text" data-checklist-input autocomplete="off" aria-label="Add to Home &amp; Personal" />
           <button type="submit" class="add">Add</button>
         </form>
 
@@ -176,15 +176,15 @@
         <div class="plant" data-plant="hydrangea" aria-hidden="true"><div class="sway"></div></div>
       </section>
 
-      <section class="card glass" data-checklist data-key="shopping">
+      <section class="card glass" data-checklist data-key="shopping" data-alias="groceries">
         <div class="card-head">
-          <h3 class="card-title">Groceries</h3>
-          <button type="button" class="caret push" aria-label="Collapse or expand Groceries">
+          <h3 class="card-title">Shopping</h3>
+          <button type="button" class="caret push" aria-label="Collapse or expand Shopping">
             <i class="fa-solid fa-caret-up collapseCardCaret"></i>
           </button>
         </div>
         <form class="card-form" data-checklist-form>
-          <input type="text" data-checklist-input autocomplete="off" aria-label="Add to Groceries" />
+          <input type="text" data-checklist-input autocomplete="off" aria-label="Add to Shopping" />
           <button type="submit" class="add">Add</button>
         </form>
 
@@ -261,12 +261,9 @@
     <div class="sheet wide">
       <button type="button" data-popup-close class="sheet-x" aria-label="Close">&times;</button>
       <div class="pair">
-      <section class="card" data-checklist data-key="beb">
+      <section class="card" data-checklist data-key="beb" data-no-collapse>
         <div class="card-head">
           <h3 class="card-title">Beb <span>can you please...</span></h3>
-          <button type="button" class="caret push" aria-label="Collapse or expand Beb">
-            <i class="fa-solid fa-caret-up collapseCardCaret"></i>
-          </button>
         </div>
         <form class="card-form" data-checklist-form>
           <input type="text" data-checklist-input autocomplete="off" aria-label="Add to Beb" />
@@ -276,12 +273,9 @@
         <ul class="card-list" data-checklist-list></ul>
       </section>
 
-      <section class="card" data-checklist data-key="beba">
+      <section class="card" data-checklist data-key="beba" data-no-collapse>
         <div class="card-head">
           <h3 class="card-title">Beba <span>can you please...</span></h3>
-          <button type="button" class="caret push" aria-label="Collapse or expand Beba">
-            <i class="fa-solid fa-caret-up collapseCardCaret"></i>
-          </button>
         </div>
         <form class="card-form" data-checklist-form>
           <input type="text" data-checklist-input autocomplete="off" aria-label="Add to Beba" />
@@ -299,12 +293,9 @@
   <div data-popup="food" role="dialog" aria-modal="true" aria-label="Menu" class="popup hidden">
     <div class="sheet">
       <button type="button" data-popup-close class="sheet-x" aria-label="Close">&times;</button>
-      <section class="card" data-bullets data-key="food">
+      <section class="card" data-bullets data-key="food" data-no-collapse>
         <div class="card-head">
           <h3 class="card-title">Menu</h3>
-          <button type="button" class="caret push" aria-label="Collapse or expand Menu">
-            <i class="fa-solid fa-caret-up collapseCardCaret"></i>
-          </button>
         </div>
         <form class="card-form" data-bullets-form>
           <input type="text" data-bullets-input autocomplete="off" aria-label="Add to Menu" />
@@ -322,12 +313,9 @@
   <div data-popup="notes" role="dialog" aria-modal="true" aria-label="Notes" class="popup hidden">
     <div class="sheet">
       <button type="button" data-popup-close class="sheet-x" aria-label="Close">&times;</button>
-      <section class="card" data-bullets data-key="notes">
+      <section class="card" data-bullets data-key="notes" data-no-collapse>
         <div class="card-head">
           <h3 class="card-title">Notes</h3>
-          <button type="button" class="caret push" aria-label="Collapse or expand Notes">
-            <i class="fa-solid fa-caret-up collapseCardCaret"></i>
-          </button>
         </div>
         <form class="card-form" data-bullets-form>
           <input type="text" data-bullets-input autocomplete="off" aria-label="Add to Notes" />
@@ -345,6 +333,7 @@
   <div data-planner-overlay role="dialog" aria-modal="true" aria-label="Planner to-dos" class="popup hidden">
     <div class="sheet">
       <button type="button" data-planner-close class="sheet-x" aria-label="Close Planner">&times;</button>
+      <button data-copy-all type="button" title="Copy every Planner to-do as text" aria-label="Copy all Planner to-dos">Copy all</button>
       <section class="card" data-checklist data-key="planner" data-no-collapse>
         <div class="card-head">
           <i class="fa-solid fa-calendar-check text-3xl" style="color:var(--title)" aria-hidden="true"></i>

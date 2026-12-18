@@ -5,6 +5,8 @@
 
 import { makeCardDropTarget } from "./dragdrop.js";
 import { moveBetweenCards } from "./cards.js";
+import * as state from "./state.js";
+import { displayFolder } from "./parsing.js";
 
 const PLANNER_KEY = "planner";
 
@@ -33,6 +35,33 @@ export function wirePlannerPopup() {
   // an inline edit calls preventDefault, which is what's checked here.
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && isOpen() && !e.defaultPrevented) close();
+  });
+
+  // "Copy all": the card's items as plain text, to paste into a chat when working
+  // on the planner itself. Grouped by folder; "!" / "!!" for priority, "x3" for
+  // counters, "[x]" for done.
+  const copyBtn = overlay.querySelector("[data-copy-all]");
+  copyBtn?.addEventListener("click", async () => {
+    const items = state.getCard(PLANNER_KEY)?.items || [];
+    const folders = [...new Set(items.map((it) => it.folder || ""))];
+    const lines = [];
+    folders.forEach((f) => {
+      if (f) lines.push("", `${displayFolder(f)}:`);
+      items.filter((it) => (it.folder || "") === f).forEach((it) => {
+        const bang = "!".repeat(Math.min(it.priority || 0, 2));
+        const count = it.count >= 2 ? ` x${it.count}` : "";
+        lines.push(`- [${it.done ? "x" : " "}] ${it.text}${count}${bang ? ` ${bang}` : ""}`);
+      });
+    });
+    const text = lines.join("\n").trim();
+    const label = copyBtn.textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+      copyBtn.textContent = items.length ? "Copied!" : "Nothing to copy";
+    } catch {
+      copyBtn.textContent = "Copy failed";
+    }
+    setTimeout(() => { copyBtn.textContent = label; }, 1500);
   });
 
   // The popup covers the page, so a card can't be dragged onto it: let the button

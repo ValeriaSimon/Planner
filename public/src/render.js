@@ -19,6 +19,31 @@ export function renderCard(root) {
   afterRender.forEach((fn) => fn(drawn.cardKey, drawn.items));
 }
 
+// Changing a priority would re-sort the row away from under the pointer, so a second
+// click lands on whatever moved into its place. While a card's order is held, it is
+// drawn in the order it already had; list.js releases it on the next click elsewhere.
+const heldOrder = new Map(); // cardKey -> item ids in their on-screen order
+
+export function holdRowOrder(root) {
+  const ids = [...root.querySelectorAll("li[data-item-id]")].map((li) => li.dataset.itemId);
+  heldOrder.set(root.dataset.key, ids);
+}
+
+export function releaseRowOrder(root) {
+  if (!heldOrder.delete(root.dataset.key)) return;
+  renderCard(root);
+}
+
+function rank(cardKey, items) {
+  const held = heldOrder.get(cardKey);
+  if (!held) return sortByPriority(items);
+  const pos = new Map(held.map((id, i) => [id, i]));
+  return items
+    .map((it, i) => ({ it, at: pos.has(it.id) ? pos.get(it.id) : held.length + i }))
+    .sort((a, b) => a.at - b.at)
+    .map((x) => x.it);
+}
+
 function drawCard(root) {
   const checkable = root.matches("[data-checklist]");
   const cardKey = root.dataset.key;
@@ -32,7 +57,7 @@ function drawCard(root) {
   list.innerHTML = "";
 
   if (isTimeCard) {
-    sortByPriority(items).forEach(item => list.appendChild(buildRow(item, { checkable, cardKey, folder: "" })));
+    rank(cardKey, items).forEach(item => list.appendChild(buildRow(item, { checkable, cardKey, folder: "" })));
     updateClearCheckedVisibility(root);
     return { cardKey, items };
   }
@@ -58,7 +83,7 @@ function drawCard(root) {
     // folder group; bullets have no checked state; time cards never reach here.
     // Within a folder the urgent items come first, then high, then the rest; each
     // tier keeps its own order, so dragging only reorders within a tier.
-    const ranked = sortByPriority(inFolder);
+    const ranked = rank(cardKey, inFolder);
     const ordered = checkable
       ? [...ranked.filter(it => !it.done), ...ranked.filter(it => it.done)]
       : ranked;

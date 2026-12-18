@@ -807,7 +807,7 @@ body.planner {
     cursor: pointer;
   }
 }
-.gold-btn, .pill.gold, .card-head [data-clear-checked], .card-form .add, .countdown [data-countdown-start], .smoke button, .dock-btn .badge, .sheet .btn, .garland .more {
+.gold-btn, .pill.gold, .card-head [data-clear-checked], .sheet > [data-copy-all], .card-form .add, .countdown [data-countdown-start], .smoke button, .dock-btn .badge, .sheet .btn, .garland .more {
   background: var(--gold);
   color: var(--navy);
   border: 1px solid var(--gold-edge);
@@ -815,7 +815,7 @@ body.planner {
   text-shadow: var(--on-gold-fx);
   transition: filter .2s, transform .2s;
 }
-.gold-btn:hover, .pill.gold:hover, .card-head [data-clear-checked]:hover, .card-form .add:hover, .countdown [data-countdown-start]:hover, .smoke button:hover, .sheet .btn:hover, .garland .more:hover {
+.gold-btn:hover, .pill.gold:hover, .card-head [data-clear-checked]:hover, .sheet > [data-copy-all]:hover, .card-form .add:hover, .countdown [data-countdown-start]:hover, .smoke button:hover, .sheet .btn:hover, .garland .more:hover {
   background: var(--gold-hi);
   filter: drop-shadow(0 0 .35rem rgba(255, 214, 110, .55));
 }
@@ -1409,6 +1409,15 @@ html[data-band="am"] .bg img[data-band="am"], html[data-band="mid"] .bg img[data
 .card-head .caret i {
   font-size: 1.1rem;
 }
+.sheet > [data-copy-all] {
+  position: absolute;
+  left: 1rem;
+  top: .8rem;
+  z-index: 5;
+  padding: .3rem .9rem;
+  border-radius: 1rem;
+  font-size: .85rem;
+}
 .card-head [data-clear-checked] {
   margin-left: .2rem;
   padding: .3rem .9rem;
@@ -1595,7 +1604,7 @@ html[data-band="am"] .bg img[data-band="am"], html[data-band="mid"] .bg img[data
   opacity: .8;
 }
 .row-label {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   color: var(--ink);
   font-size: 1.12rem;
@@ -1653,7 +1662,7 @@ html[data-band="am"] .bg img[data-band="am"], html[data-band="mid"] .bg img[data
   display: flex;
   align-items: flex-start;
   gap: .7rem;
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   cursor: pointer;
 }
@@ -1667,14 +1676,15 @@ html[data-band="am"] .bg img[data-band="am"], html[data-band="mid"] .bg img[data
 }
 .row-prio {
   flex: none;
-  width: 1.6rem;
+  margin-right: auto;
+  width: 2rem;
   height: 1.5rem;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: .4rem;
   color: var(--danger);
-  font-size: .8rem;
+  font-size: 1.05rem;
 }
 .row-prio.none {
   color: var(--muted);
@@ -1742,6 +1752,9 @@ html[data-band="am"] .bg img[data-band="am"], html[data-band="mid"] .bg img[data
   color: var(--title);
   cursor: pointer;
 }
+.row:has([contenteditable="true"]) .row-check, .row-label[contenteditable="true"] {
+  flex: 1 1 auto;
+}
 .row-label[contenteditable="true"] {
   background: var(--field);
   border-radius: .3rem;
@@ -1776,7 +1789,7 @@ html[data-band="am"] .bg img[data-band="am"], html[data-band="mid"] .bg img[data
   margin: 0;
   font-family: var(--font-main);
   font-weight: 400;
-  font-size: 1.1rem;
+  font-size: 1.5rem;
   line-height: 1.5;
   color: var(--muted);
   padding: 0 1.4rem;
@@ -2295,6 +2308,14 @@ html[data-band="am"] .bg img[data-band="am"], html[data-band="mid"] .bg img[data
   .ambient {
     display: none;
   }
+}
+.popup.dragging-out {
+  pointer-events: none;
+  background: transparent;
+}
+.popup.dragging-out .sheet {
+  opacity: .25;
+  transition: opacity .15s;
 }
 @property --tw-translate-x {
   syntax: "*";

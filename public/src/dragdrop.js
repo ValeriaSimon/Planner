@@ -217,3 +217,41 @@ export function makeCardDropTarget(rootEl, cardKey, { onDrop }) {
     onDrop(fromKey, itemId, target);
   });
 }
+
+// ---- Dragging out of a popup, and the mouse wheel while dragging ----
+
+// A popup's backdrop covers the cards behind it. While an item is dragged out of a
+// popup, let the pointer through so it can be dropped on one of those cards (the
+// popup stays put, faded, so a dropped-nowhere item just snaps back). Applied a tick
+// after dragstart: changing the layout inside dragstart can cancel the drag.
+const THROUGH = "dragging-out";
+
+document.addEventListener("dragstart", (e) => {
+  const popup = e.target.closest?.(".popup");
+  if (!popup) return;
+  setTimeout(() => { if (dragSrc) popup.classList.add(THROUGH); }, 0);
+});
+
+function restorePopups() {
+  document.querySelectorAll(`.${THROUGH}`).forEach((p) => p.classList.remove(THROUGH));
+}
+document.addEventListener("dragend", restorePopups);
+document.addEventListener("drop", () => setTimeout(restorePopups, 0));
+
+// The mouse wheel scrolls whatever scrollable thing is under the pointer while an
+// item is being dragged (the browser only edge-scrolls during a drag). Wheel events
+// are not delivered during a native drag in every browser; where they are, this makes
+// them work, and the edge-scrolling still does either way.
+let lastOver = null;
+document.addEventListener("dragover", (e) => { lastOver = e.target; }, true);
+document.addEventListener("wheel", (e) => {
+  if (!dragSrc) return;
+  let n = lastOver instanceof Element ? lastOver : null;
+  while (n && n !== document.body) {
+    const oy = getComputedStyle(n).overflowY;
+    if ((oy === "auto" || oy === "scroll") && n.scrollHeight > n.clientHeight) break;
+    n = n.parentElement;
+  }
+  e.preventDefault();
+  (n && n !== document.body ? n : document.scrollingElement).scrollBy({ top: e.deltaY });
+}, { passive: false });

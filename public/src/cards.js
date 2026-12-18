@@ -31,6 +31,8 @@ export function cardAliases() {
     map.set(normalizeFolderPath(key), key);
     const slug = normalizeFolderPath(cardTitle(cardEl));
     if (slug) map.set(slug, key);
+    // Old or short names a card still answers to (data-alias="groceries").
+    (cardEl.dataset.alias || "").split(/\s+/).filter(Boolean).forEach((a) => map.set(normalizeFolderPath(a), key));
   });
   return map;
 }
