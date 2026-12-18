@@ -1962,8 +1962,14 @@ html[data-band="am"] .bg img[data-band="am"], html[data-band="mid"] .bg img[data
   filter: drop-shadow(0 .6rem .7rem rgba(0, 0, 0, .28));
   pointer-events: none;
 }
-.fridge .door:hover, .fridge .door.drop-hot {
-  transform: translateY(-.25rem);
+.fridge .door img.ajar {
+  opacity: 0;
+}
+.fridge .frame:hover .door img.ajar, .fridge .door.drop-hot img.ajar {
+  opacity: 1;
+}
+.fridge .frame:hover .door img:not(.ajar), .fridge .door.drop-hot img:not(.ajar) {
+  opacity: 0;
 }
 .fridge .notes {
   position: absolute;

@@ -651,7 +651,9 @@ html[data-band="pm"] .bg img[data-band="pm"] { opacity: 1; }
 .fridge .door, .fridge .door img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .fridge .door { display: block; padding: 0; background: none; border: 0; border-radius: 1.4rem; transition: transform .25s; }
 .fridge .door img { object-fit: contain; filter: drop-shadow(0 .6rem .7rem rgba(0, 0, 0, .28)); pointer-events: none; }
-.fridge .door:hover, .fridge .door.drop-hot { transform: translateY(-.25rem); }
+.fridge .door img.ajar { opacity: 0; }
+.fridge .frame:hover .door img.ajar, .fridge .door.drop-hot img.ajar { opacity: 1; }
+.fridge .frame:hover .door img:not(.ajar), .fridge .door.drop-hot img:not(.ajar) { opacity: 0; }
 .fridge .notes { position: absolute; left: 14%; top: 5%; width: 56%; padding: 0; background: none; border: 0; transition: transform .25s; z-index: 2; }
 .fridge .notes img { width: 100%; display: block; filter: drop-shadow(0 .25rem .3rem rgba(0, 0, 0, .25)); pointer-events: none; }
 .fridge .notes:hover, .fridge .notes.drop-hot { transform: rotate(-3deg) scale(1.08); }
