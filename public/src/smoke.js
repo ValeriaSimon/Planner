@@ -4,7 +4,6 @@
 
 import * as state from "./state.js";
 import { stableStringify } from "./storage.js";
-import { svgCheck } from "./dom.js";
 
 function getCountEl() { return document.getElementById("smokescount"); }
 
@@ -46,29 +45,14 @@ export function refreshSmokeUI() {
 
 export function wireSmoke(container) {
   const cb = container.querySelector('input[type="checkbox"]');
-  const box = container.querySelector('[data-role="box"]');
-  const icon = container.querySelector('[data-role="icon"]');
-  const label = container.querySelector('[data-role="label"]');
-  if (!cb || !box || !icon || !label) return;
-
-  if (!(icon instanceof SVGElement) && !icon.querySelector("svg")) {
-    const svg = svgCheck();
-    svg.setAttribute("aria-hidden", "true");
-    svg.classList.add("pointer-events-none");
-    icon.appendChild(svg);
-  }
-  icon.style.opacity = "";
+  if (!cb) return;
 
   const card = container.closest("[data-checklist][data-key]");
   const cardKey = card?.dataset.key;
 
+  // The checkbox is hidden; the two joint icons are its look (outline = off, duotone = on, swapped in CSS).
   function paint(checked) {
-    label.classList.toggle("line-through", checked);
-    icon.classList.toggle("opacity-0", !checked);
-    icon.classList.toggle("opacity-100", checked);
-    icon.setAttribute("aria-hidden", checked ? "false" : "true");
-    box.classList.toggle("border-main", !checked);
-    box.classList.toggle("border-accents", checked);
+    container.classList.toggle("is-on", checked);
   }
 
   const initialChecked = !!state.getCard(cardKey)?.smoke;

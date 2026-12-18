@@ -7,12 +7,23 @@ import { displayFolder, sortByPriority } from "./parsing.js";
 import { el, svgCheck } from "./dom.js";
 import { isCounter, progressOf } from "./counter.js";
 
+// Things that live off a card's items but are drawn elsewhere (the Beba/Bebul light
+// garland) subscribe here, and hear about every redraw: fn(cardKey, items).
+const afterRender = [];
+export function onCardRendered(fn) { afterRender.push(fn); }
+
 export function renderCard(root) {
   if (!root) return;
+  const drawn = drawCard(root);
+  if (!drawn) return;
+  afterRender.forEach((fn) => fn(drawn.cardKey, drawn.items));
+}
+
+function drawCard(root) {
   const checkable = root.matches("[data-checklist]");
   const cardKey = root.dataset.key;
   const list = root.querySelector(checkable ? "[data-checklist-list]" : "[data-bullets-list]");
-  if (!cardKey || !list) return;
+  if (!cardKey || !list) return null;
 
   const isTimeCard = TIME_KEYS.includes(cardKey);
   const items = checkable ? (getCard(cardKey)?.items || []) : getBulletItems(cardKey);
@@ -23,7 +34,7 @@ export function renderCard(root) {
   if (isTimeCard) {
     sortByPriority(items).forEach(item => list.appendChild(buildRow(item, { checkable, cardKey, folder: "" })));
     updateClearCheckedVisibility(root);
-    return;
+    return { cardKey, items };
   }
 
   // Folder order: persisted registry first (checklist cards only — bullets have
@@ -59,6 +70,7 @@ export function renderCard(root) {
   });
 
   updateClearCheckedVisibility(root);
+  return { cardKey, items };
 }
 
 // Shown only when the card is expanded and has at least one checked item.
@@ -75,16 +87,16 @@ export function updateClearCheckedVisibility(root) {
 
 function buildFolderHeader(cardKey, folderKey, count) {
   // Draggable: drag a folder by its header to reorder folders (dragdrop.js).
-  const header = el("li", "mt-4 px-3 py-1 flex items-center justify-between bg-white/70 cursor-grab");
+  const header = el("li", "folder-head");
   header.setAttribute("data-folder-header", folderKey || "__none");
   header.draggable = true;
 
   const left = el("div", "flex items-center gap-2");
-  const caret = el("i", "fa-solid fa-caret-up collapseFolderCaret text-neutral hover:cursor-pointer");
-  const name = el("span", "font-sec font-bold text-accents", folderKey ? displayFolder(folderKey) : "Unfiled");
+  const caret = el("i", "fa-solid fa-caret-up collapseFolderCaret");
+  const name = el("span", "folder-name", folderKey ? displayFolder(folderKey) : "Unfiled");
   left.append(caret, name);
 
-  const countEl = el("span", "text-sm text-accents/60", String(count));
+  const countEl = el("span", "folder-count", String(count));
   countEl.setAttribute("data-count", "1");
   header.append(left, countEl);
 
@@ -104,7 +116,7 @@ const PRIORITY_TITLE = ["No priority: click to set", "High priority: click to ch
 
 function buildPriorityMarker(item) {
   const level = Math.min(item.priority || 0, 2);
-  const mark = el("button", `-mt-0.5 h-8 w-7 shrink-0 rounded-md flex items-center justify-center transition-colors ${level ? "text-red-500" : "text-neutral/25 hover:text-neutral/60"}`);
+  const mark = el("button", `row-prio${level ? "" : " none"}`);
   mark.type = "button";
   mark.title = PRIORITY_TITLE[level];
   mark.setAttribute("data-role", "priority");
@@ -113,30 +125,29 @@ function buildPriorityMarker(item) {
 }
 
 function buildRow(item, { checkable, cardKey, folder }) {
-  // Everything lines up with the FIRST line of the label (text-xl = a 28px line),
-  // so a wrapped item keeps its handle, checkbox and buttons beside its first
-  // line instead of floating next to the middle of the text.
-  const li = el("li", "mt-3 flex items-start gap-2 px-3");
+  // Everything lines up with the FIRST line of the label (the row-* classes in
+  // input.css share one line height), so a wrapped item keeps its handle, checkbox
+  // and buttons beside its first line instead of floating next to the middle of the text.
+  const li = el("li", "row");
   li.dataset.folder = folder;
   li.dataset.itemId = item.id;
   li.draggable = true;
 
-  const handle = el("span", "ml-1 cursor-grab select-none text-accents/60 leading-7", "⋮⋮");
+  const handle = el("span", "row-handle", "⋮⋮");
   handle.setAttribute("data-handle", "1");
 
-  // top-1: Borel's letters sit about 4px high in their line box, so without the nudge
-  // the text reads higher than the checkbox and buttons, which are centred on it.
-  const labelEl = el("span", "relative top-1 flex-1 text-accents font-bold tracking-wide text-xl font-sec", item.text);
+  // (.row-label nudges the text down a touch: Borel's letters sit high in their line box.)
+  const labelEl = el("span", "row-label", item.text);
   labelEl.setAttribute("data-role", "label");
 
-  const edit = el("button", "-mt-0.5 px-2 py-1 rounded-md text-accents/80 hover:text-white hover:bg-neutral transition-colors", "✎");
+  const edit = el("button", "row-act", "✎");
   edit.type = "button"; edit.title = "Edit"; edit.setAttribute("data-role", "edit");
 
-  const del = el("button", "-mt-0.5 px-2 py-1 rounded-md text-red-400 hover:text-white hover:bg-neutral transition-colors", "✕");
+  const del = el("button", "row-act del", "✕");
   del.type = "button"; del.title = `Remove "${item.text}"`; del.setAttribute("data-role", "delete");
 
   if (checkable) {
-    const row = el("label", "flex items-start gap-3 flex-1");
+    const row = el("label", "row-check");
     const inputId = `cb-${item.id}`;
     row.setAttribute("for", inputId);
 
@@ -146,15 +157,14 @@ function buildRow(item, { checkable, cardKey, folder }) {
     cb.checked = !!item.done;
     cb.setAttribute("data-role", "checkbox");
 
-    const boxWrap = el("span", "relative inline-flex items-center justify-center w-5 h-5 mt-1");
-    const box = el("span", "w-5 h-5 rounded bg-white border-2 border-neutral pointer-events-none");
+    const boxWrap = el("span", "cbx-wrap");
+    const box = el("span", "cbx");
     box.setAttribute("aria-hidden", "true");
-    box.classList.toggle("border-main", !item.done);
-    box.classList.toggle("border-accents", !!item.done);
+    box.classList.toggle("is-done", !!item.done);
 
     const icon = svgCheck();
     icon.setAttribute("aria-hidden", item.done ? "false" : "true");
-    icon.classList.add("absolute", "pointer-events-none");
+    icon.classList.add("cbx-tick", "pointer-events-none");
     icon.classList.toggle("opacity-0", !item.done);
     icon.classList.toggle("opacity-100", !!item.done);
     boxWrap.append(box, icon);
@@ -165,12 +175,12 @@ function buildRow(item, { checkable, cardKey, folder }) {
     if (isCounter(item)) {
       const done = progressOf(item);
       if (done > 0 && !item.done) {
-        const fill = el("span", "absolute bottom-0.5 left-0.5 right-0.5 rounded-b-sm bg-main/40 pointer-events-none");
-        fill.style.height = `${Math.round((done / item.count) * 16)}px`;
+        const fill = el("span", "cbx-fill");
+        fill.style.height = `calc((1.3rem - 4px) * ${(done / item.count).toFixed(3)})`;
         boxWrap.append(fill);
       }
       row.title = `${done}/${item.count} done: click to tick one, shift-click to undo one`;
-      tally = el("span", "shrink-0 leading-7 text-sm font-bold text-main tabular-nums", `${done}/${item.count}`);
+      tally = el("span", "row-tally", `${done}/${item.count}`);
       tally.setAttribute("data-role", "tally");
     }
 
@@ -179,7 +189,7 @@ function buildRow(item, { checkable, cardKey, folder }) {
     row.append(cb, boxWrap, labelEl);
     li.append(handle, row, ...(tally ? [tally] : []), buildPriorityMarker(item), edit, del);
 
-    if (!TIME_KEYS.includes(cardKey) && item.done) li.classList.add("opacity-30");
+    if (!TIME_KEYS.includes(cardKey) && item.done) li.classList.add("row-done");
   } else {
     li.append(handle, labelEl, buildPriorityMarker(item), edit, del);
   }

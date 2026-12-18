@@ -20,12 +20,12 @@ export function wireQuickAdd() {
   function reset() {
     clearTimeout(clearTimer);
     msg.replaceChildren();
-    msg.classList.remove("text-red-300");
+    msg.classList.remove("text-danger");
   }
   function say(text, { error = false, keep = false } = {}) {
     reset();
     msg.textContent = text;
-    msg.classList.toggle("text-red-300", error);
+    msg.classList.toggle("text-danger", error);
     if (!keep) clearTimer = setTimeout(reset, 6000);
   }
 
@@ -61,7 +61,7 @@ export function wireQuickAdd() {
       ? `Which card? (${stray.map((t) => `“${t}”`).join(", ")} isn't a card, so it stays in the text.)`
       : "Which card?"));
     cardChoices().forEach(({ key, title }) => {
-      const b = el("button", "rounded-full bg-main px-3 py-1 text-sm text-white transition-colors hover:bg-white hover:text-main", title);
+      const b = el("button", "gold-btn rounded-full px-3 py-1 text-sm", title);
       b.type = "button";
       b.addEventListener("click", () => {
         needCard.forEach((en) => { en.routes = [key]; });
@@ -70,7 +70,7 @@ export function wireQuickAdd() {
       });
       box.append(b);
     });
-    const cancel = el("button", "px-2 text-sm underline underline-offset-2 hover:text-main", "Cancel");
+    const cancel = el("button", "px-2 text-sm underline underline-offset-2 hover:text-title", "Cancel");
     cancel.type = "button";
     cancel.addEventListener("click", () => { reset(); input.focus(); });
     box.append(cancel);

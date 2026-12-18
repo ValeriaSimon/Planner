@@ -116,7 +116,7 @@ export function reconcileCarried(todayData, tomorrowData, timeKeys = []) {
     entry.items.forEach((it) => {
       if (!it.done) {
         const k = carryKeyOf(it);
-        if (k !== "@") carryMap.set(k, { text: it.text, folder: String(it.folder || ""), values: CARRIED_PROPS.map((p) => p.today(it)) });
+        if (k !== "@") carryMap.set(k, { text: it.text, folder: String(it.folder || ""), bulb: it.bulb, values: CARRIED_PROPS.map((p) => p.today(it)) });
       }
     });
     newCarriedMeta[key] = Array.from(carryMap.keys());
@@ -142,7 +142,7 @@ export function reconcileCarried(todayData, tomorrowData, timeKeys = []) {
     const snaps = CARRIED_PROPS.map(() => []);
 
     const newCarriedItems = [];
-    carryMap.forEach(({ text, folder, values }, composite) => {
+    carryMap.forEach(({ text, folder, bulb, values }, composite) => {
       const n = norm(text);
       values.forEach((v, i) => { if (v) snaps[i].push(`${composite}|${v}`); });
       const editedPrevCarriedPresent = prevTextSet.has(n) && nativeTextSet.has(n);
@@ -155,6 +155,10 @@ export function reconcileCarried(todayData, tomorrowData, timeKeys = []) {
           const value = copy && (prevVals[i].get(composite) || 0) === v ? (copy[prop] || 0) : v;
           if (value) item[prop] = value;
         });
+        // The garland bulb it hangs on follows it to the new day (the copy's own, if
+        // it has one, else Today's).
+        const slot = Number.isInteger(copy?.bulb) ? copy.bulb : bulb;
+        if (Number.isInteger(slot)) item.bulb = slot;
         newCarriedItems.push(item);
       }
     });

@@ -89,11 +89,11 @@ function renderDrawerList(list) {
   items.forEach(item => {
     const li = el("li", "flex justify-between items-center gap-3");
     const left = el("div", "flex flex-col");
-    const label = el("span", "text-neutral font-sec", [item.text, item.count >= 2 ? `x${item.count}` : "", item.priority ? "!".repeat(item.priority) : ""].filter(Boolean).join(" "));
-    const meta = el("span", "text-neutral/60 font-sec text-sm",
+    const label = el("span", "font-sec", [item.text, item.count >= 2 ? `x${item.count}` : "", item.priority ? "!".repeat(item.priority) : ""].filter(Boolean).join(" "));
+    const meta = el("span", "text-muted font-sec text-sm",
       `${item.targetDate} · ${displayFolder(item.cardKey)}${item.folder ? ` / ${displayFolder(item.folder)}` : ""}${item.repeat && item.repeat !== "none" ? ` · ${capFirst(item.repeat)}` : ""}`);
     left.append(label, meta);
-    const del = el("button", "text-red-500 hover:text-red-900");
+    const del = el("button", "text-danger hover:opacity-70");
     del.type = "button";
     del.appendChild(el("i", "fa-solid fa-trash"));
     del.addEventListener("click", () => {

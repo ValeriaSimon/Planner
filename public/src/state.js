@@ -156,12 +156,6 @@ export function mutateMeta(fn) {
   scheduleSave(dayKey(offset), day);
 }
 
-// Replace the whole day object: End Day promotion, Restore. Caller is
-// responsible for re-rendering after.
-export function replaceDay(nextDay) {
-  day = nextDay || {};
-}
-
 // Accept a remote snapshot of this page's day. Fields in `keepFields` (edits we
 // still owe the server) stay as they are locally. Returns true if anything
 // changed. The result is persisted quietly so it becomes the baseline the next

@@ -267,6 +267,30 @@ test("priority: carries through Jump to today (advanceDays) as well", () => {
   assert.deepEqual(prio(days[2], "work"), [["Ship it", 2]]);
 });
 
+const bulbs = (day, key) => day[key].items.map((i) => [i.text, i.bulb]);
+
+test("garland bulb: the bulb an item hangs on follows it to Tomorrow, and only when it has one", () => {
+  const today = { beb: card(["Call mum"], ["Buy milk"], ["Water plants"]) };
+  today.beb.items[0].bulb = 4;
+  today.beb.items[1].bulb = 0; // the first bulb counts too
+  const tomorrow = {};
+  reconcileCarried(today, tomorrow, TIME);
+  assert.deepEqual(bulbs(tomorrow, "beb"), [["Call mum", 4], ["Buy milk", 0], ["Water plants", undefined]]);
+  assert.equal("bulb" in tomorrow.beb.items[2], false, "no empty bulb field is written");
+  assert.equal(reconcileCarried(today, tomorrow, TIME), false, "stable on a second run");
+});
+
+test("garland bulb: a bulb chosen on Tomorrow's copy is kept when the list is carried again", () => {
+  const today = { beb: card(["Call mum"], ["Buy milk"]) };
+  today.beb.items[0].bulb = 2;
+  const tomorrow = {};
+  reconcileCarried(today, tomorrow, TIME);
+  tomorrow.beb.items[0].bulb = 5;       // moved while planning Tomorrow
+  today.beb.items.push({ text: "Pay rent", done: false, folder: "" }); // the list changes, so it is rebuilt
+  reconcileCarried(today, tomorrow, TIME);
+  assert.deepEqual(bulbs(tomorrow, "beb").slice(0, 2), [["Call mum", 5], ["Buy milk", undefined]]);
+});
+
 const counts = (day, key) => day[key].items.map((i) => [i.text, i.count || 0, i.progress || 0, i.done]);
 const counterCard = (...specs) => ({ type: "checklist", smoke: false, items: specs.map(([text, count, progress = 0, done = false]) => ({ text, done, folder: "", ...(count ? { count } : {}), ...(progress ? { progress } : {}) })) });
 

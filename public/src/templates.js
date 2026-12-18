@@ -73,17 +73,17 @@ export function wireTemplates(card) {
   function openMenu() {
     closeMenu();
     const names = Object.keys(readTemplates());
-    menu = el("div", "absolute right-0 mt-2 bg-white rounded-lg shadow-xl z-20 min-w-[10rem] py-1 text-left");
+    menu = el("div", "pop-menu");
 
     if (!names.length) {
-      menu.append(el("div", "px-3 py-2 text-sm text-neutral/60 whitespace-nowrap", "No templates yet"));
+      menu.append(el("div", "pop-note", "No templates yet"));
     } else {
       names.forEach((name) => {
-        const row = el("div", "flex items-center justify-between gap-3 px-3 py-2 hover:bg-neutral/10 whitespace-nowrap");
-        const applyBtn = el("button", "text-left flex-1 text-neutral font-sec", name);
+        const row = el("div", "pop-row");
+        const applyBtn = el("button", "text-left flex-1 font-sec", name);
         applyBtn.type = "button";
         applyBtn.title = `Apply "${name}"`;
-        const delBtn = el("button", "text-red-400 hover:text-red-600", "✕");
+        const delBtn = el("button", "text-danger hover:opacity-70", "✕");
         delBtn.type = "button";
         delBtn.title = `Delete "${name}"`;
         applyBtn.addEventListener("click", () => { applyTemplate(name); closeMenu(); });

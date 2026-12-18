@@ -1,6 +1,6 @@
 // Wires every card for a given day offset: checklists/bullets, templates,
-// countdown, smoke, folder/card collapse UI, current-time-block highlight,
-// and past-time-card auto-collapse. today.js/tomorrow.js call initDayView()
+// countdown, smoke, folder/card collapse UI and the current-time-block highlight.
+// today.js/tomorrow.js call initDayView()
 // and then wire whatever's specific to their own page (End Day, drawer, ...).
 
 import { getPlannerDate } from "./storage.js";
@@ -9,12 +9,13 @@ import { wireList } from "./list.js";
 import { renderCard, updateClearCheckedVisibility } from "./render.js";
 import { wireTemplates } from "./templates.js";
 import { wireCountdown } from "./countdown.js";
+import { wireScene } from "./scene.js";
+import { wireGarland } from "./garland.js";
 import { wirePlants } from "./plants.js";
+import { GREETINGS, bandFor, applyBand } from "./band.js";
 import { wireSmoke, wireSmokePlusButton, reconcileSmokeCounted, refreshSmokeUI } from "./smoke.js";
 import { syncFromToday } from "./carryover.js";
 import { downloadDayViaHref } from "./backup.js";
-
-const DEFAULT_END = { morning: 14, daytime: 18, evening: 22 };
 
 function slugify(s) { return (s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); }
 function ensureCardKey(card) {
@@ -33,10 +34,6 @@ function getCardBoundary(key, which) {
   if (!card) return null;
   const v = Number(card.dataset[which]);
   return Number.isFinite(v) ? v : null;
-}
-function cardEndHour(key) {
-  const v = getCardBoundary(key, "end");
-  return Number.isFinite(v) ? v : DEFAULT_END[key] ?? 24;
 }
 
 function applyCollapsedUI(cardKey, collapsed) {
@@ -66,10 +63,10 @@ function applyCollapsedUI(cardKey, collapsed) {
 
 function wireCarets() {
   document.querySelectorAll("[data-checklist],[data-bullets]").forEach((card) => {
+    // Every card, the time blocks included, starts open and only closes when the user closes it
+    // (that choice is remembered for the day).
     const key = ensureCardKey(card);
-    if (!state.TIME_KEYS.includes(key)) {
-      applyCollapsedUI(key, state.isManualCollapsed(key));
-    }
+    applyCollapsedUI(key, state.isManualCollapsed(key));
   });
 
   document.addEventListener("click", (e) => {
@@ -97,28 +94,21 @@ function highlightCurrentBlock(offset) {
   if (active) active.classList.add("scale-105", "z-10", "shadow-xl");
 }
 
-function collapsePastTimeCards(offset) {
-  if (offset !== 0) return;
-  state.TIME_KEYS.forEach((key) => {
-    const shouldCollapse = new Date().getHours() >= cardEndHour(key);
-    applyCollapsedUI(key, shouldCollapse || state.isManualCollapsed(key));
-  });
-}
-
 const ord = (n) => { const v = n % 100; if (v >= 11 && v <= 13) return "th"; switch (n % 10) { case 1: return "st"; case 2: return "nd"; case 3: return "rd"; default: return "th"; } };
 
-function updateGreeting() {
+// The greeting and the background scene both come from the same band, so they
+// always change together (band.js). Tomorrow has no greeting and always keeps the
+// morning look (its page sets it before the first paint).
+function updateGreeting(offset) {
+  if (offset > 0) { applyBand("am"); return; }
+  const band = bandFor(
+    new Date().getHours(),
+    getCardBoundary("morning", "end") ?? 14,
+    getCardBoundary("daytime", "end") ?? 18,
+  );
+  applyBand(band);
   const h1 = document.getElementById("greeting");
-  if (!h1) return;
-  const hr = new Date().getHours();
-  const MORNING_START = 6;
-  const MORNING_END = getCardBoundary("morning", "end") ?? 14;
-  const DAYTIME_END = getCardBoundary("daytime", "end") ?? 18;
-  let text;
-  if (hr >= MORNING_START && hr < MORNING_END) text = "Good morning!";
-  else if (hr >= MORNING_END && hr < DAYTIME_END) text = "Good afternoon!";
-  else text = "Good evening!";
-  h1.textContent = text;
+  if (h1) h1.textContent = GREETINGS[band];
 }
 
 function setHeaderAndTitle(offset) {
@@ -151,15 +141,14 @@ export function initDayView(offset) {
   // lists, re-apply the day-level UI state (card collapse, smoke breaks) too.
   state.setFullRefresh(() => {
     cardRoots.forEach((root) => renderCard(root));
-    cardRoots.forEach((root, key) => {
-      if (!state.TIME_KEYS.includes(key)) applyCollapsedUI(key, state.isManualCollapsed(key));
-    });
-    collapsePastTimeCards(offset);
+    cardRoots.forEach((root, key) => applyCollapsedUI(key, state.isManualCollapsed(key)));
     refreshSmokeUI();
   });
 
+  wireScene();
   setHeaderAndTitle(offset);
-  updateGreeting();
+  updateGreeting(offset);
+  if (offset <= 0) setInterval(() => updateGreeting(offset), 5 * 60 * 1000); // so the scene moves on from morning to evening by itself
   state.migrateUIState();
 
   if (offset === 1) syncFromToday();
@@ -176,15 +165,13 @@ export function initDayView(offset) {
   reconcileSmokeCounted();
 
   document.querySelectorAll("[data-countdown]").forEach(wireCountdown);
-  wirePlants();
+  wireGarland(); // before the first paint below, so its bulbs light from the Beba/Bebul cards
+  wirePlants(offset);
 
   wireCarets();
 
   // Initial paint of every card's item list from the just-loaded state.
   cardRoots.forEach((root) => renderCard(root));
-
-  collapsePastTimeCards(offset);
-  if (offset === 0) setInterval(() => collapsePastTimeCards(offset), 5 * 60 * 1000);
 
   highlightCurrentBlock(offset);
   if (offset === 0) setInterval(() => highlightCurrentBlock(offset), 5 * 60 * 1000);

@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Planner redesign mockup: glasshouse (placeholder art)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Borel&family=Pacifico&display=swap" rel="stylesheet">
+<style>
+/* ------------------------------------------------------------------
+   MOCKUP ONLY. Nothing here touches the real app (public/).
+   All art is a placeholder drawn in code. Real art swaps in at the
+   spots marked  ART SLOT  below.
+------------------------------------------------------------------- */
+:root{
+  --font-main:"Pacifico",cursive;
+  --font-sec:"Borel",cursive;
+  --ink:#1F4A2B; --title:#7A3E12; --muted:rgba(31,74,43,.55);
+  --pane:rgba(255,255,255,.30); --pane-b:rgba(255,255,255,.72);
+  --chip:rgba(255,255,255,.55); --chip-ink:#4A6A3A;
+  --now:#F2B544;
+}
+body[data-band="am"] { --ink:#24402A; --title:#8A4A20; --pane:rgba(255,255,255,.34); --pane-b:rgba(255,255,255,.75); --chip:rgba(255,255,255,.6); --muted:rgba(36,64,42,.55); }
+body[data-band="mid"]{ --ink:#1F4A2B; --title:#7A3E12; --pane:rgba(255,255,255,.28); --pane-b:rgba(255,255,255,.7); --chip:rgba(255,255,255,.55); --muted:rgba(31,74,43,.55); }
+body[data-band="pm"] { --ink:#F1E8D8; --title:#FFC98A; --pane:rgba(16,22,46,.36); --pane-b:rgba(255,255,255,.30); --chip:rgba(16,22,46,.5); --chip-ink:#E9DFC8; --muted:rgba(241,232,216,.6); --now:#FFC866; }
+
+*{box-sizing:border-box;margin:0}
+html{font-size:clamp(11px,.7vw,19px)}
+html,body{height:100%}
+body{font-family:var(--font-sec);color:var(--ink);overflow:hidden;background:#222;}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input{font:inherit;color:inherit}
+
+/* ---------- background (ART SLOT: 3 full-page images, one per band) ---------- */
+.bg{position:fixed;inset:0;z-index:0}
+.bg-layer{position:absolute;inset:0;opacity:0;transition:opacity 1.6s ease}
+.bg-layer svg,.bg-layer img{width:100%;height:100%;object-fit:cover;display:block}
+body[data-band="am"]  .bg-layer[data-b="am"],
+body[data-band="mid"] .bg-layer[data-b="mid"],
+body[data-band="pm"]  .bg-layer[data-b="pm"]{opacity:1}
+.motes{position:fixed;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+.mote{position:absolute;border-radius:50%;opacity:0;animation:drift var(--d) linear infinite;animation-delay:var(--dl)}
+body[data-band="am"]  .mote{background:#FFE9A8;width:.35rem;height:.35rem;box-shadow:0 0 .6rem #FFE9A8}
+body[data-band="mid"] .mote{background:#fff;width:.28rem;height:.28rem;box-shadow:0 0 .5rem #fff}
+body[data-band="pm"]  .mote{background:#E8FF9A;width:.4rem;height:.4rem;box-shadow:0 0 .9rem 2px #D6F56A;animation-name:fly}
+@keyframes drift{0%{transform:translate(0,0);opacity:0}15%{opacity:.8}85%{opacity:.8}100%{transform:translate(var(--dx),-30vh);opacity:0}}
+@keyframes fly{0%{transform:translate(0,0);opacity:0}20%{opacity:1}50%{transform:translate(var(--dx),-6vh);opacity:.25}70%{opacity:1}100%{transform:translate(calc(var(--dx)*-1),-14vh);opacity:0}}
+
+/* ---------- layout ---------- */
+.app{position:relative;z-index:2;height:100%;display:grid;grid-template-rows:auto auto 1fr;padding:0 1.6rem 1.4rem}
+
+/* ---------- Edison garland (ART SLOT: bulb socket gold/black, glass off/on) ---------- */
+.garland{position:relative;height:8.2rem;margin:0 -1.6rem}
+.wire{position:absolute;left:0;top:0;width:100%;height:3.5rem;overflow:visible}
+.wire path{fill:none;stroke-width:2.6px;vector-effect:non-scaling-stroke}
+.post{position:absolute;top:.35rem;width:.9rem;height:.9rem;border-radius:50%;transform:translateX(-50%);box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.bulb{position:absolute;top:1.65rem;width:2.5rem;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center}
+.bulb button{width:2.5rem;height:4.4rem;display:block;transform-origin:50% 0;animation:swing 6s ease-in-out infinite;animation-delay:var(--sw)}
+.bulb button:focus-visible{outline:2px solid var(--now);outline-offset:2px;border-radius:.6rem}
+@keyframes swing{0%,100%{transform:rotate(-1.4deg)}50%{transform:rotate(1.4deg)}}
+.bulb svg{width:100%;height:100%;overflow:visible;display:block}
+.bulb .glass{fill:rgba(255,255,255,.22);stroke:rgba(255,255,255,.75);stroke-width:1.4;transition:fill .4s}
+.bulb .fil{fill:none;stroke:#9A7A4A;stroke-width:1.6;stroke-linecap:round;transition:stroke .4s}
+.bulb .glow{opacity:0;transition:opacity .5s}
+.bulb.on .glass{fill:#FFE6A0}
+.bulb.on .fil{stroke:#FFF8DC;stroke-width:2}
+.bulb.on .glow{opacity:1;animation:flick 3.5s ease-in-out infinite}
+.bulb.on.warm .glow{animation:none}
+@keyframes flick{0%,100%{opacity:1}45%{opacity:.82}50%{opacity:1}75%{opacity:.9}}
+.bulb:not(.on):hover .glass{fill:rgba(255,236,170,.45)}
+.tag{margin-top:.15rem;max-width:11rem;padding:.12rem .6rem .0rem;border-radius:.7rem;background:var(--chip);backdrop-filter:blur(6px);font-size:.95rem;line-height:1.5;color:var(--chip-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:1.4em;border:1px solid var(--pane-b)}
+.tag.empty{opacity:0;transition:opacity .25s}
+.bulb:hover .tag.empty{opacity:.75}
+.bulb input{margin-top:.15rem;width:10rem;padding:.2rem .7rem 0;border-radius:.7rem;border:2px solid var(--now);background:rgba(255,255,255,.92);color:#3A2A10;font-size:.95rem;outline:none}
+.centerplate{position:absolute;left:50%;top:.1rem;transform:translateX(-50%);padding:.1rem 1rem 0;border-radius:1rem;background:var(--chip);backdrop-filter:blur(6px);border:1px solid var(--pane-b);font-family:var(--font-main);font-size:.95rem;color:var(--title);white-space:nowrap}
+
+/* ---------- header ---------- */
+header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:2rem;margin-top:.4rem}
+h1{font-family:var(--font-main);font-weight:400;font-size:3.6rem;line-height:1.25;color:var(--title);text-shadow:0 2px 14px rgba(0,0,0,.18);white-space:nowrap}
+.date{font-size:1.25rem;margin-top:-.2rem;color:var(--ink)}
+.qa{justify-self:center;width:min(44rem,100%)}
+.qa input{width:100%;padding:.8rem 1.4rem .45rem;border-radius:2rem;border:1px solid var(--pane-b);background:var(--chip);backdrop-filter:blur(10px);font-size:1.15rem;outline:none;color:var(--ink)}
+.qa input::placeholder{color:var(--muted)}
+.qa input:focus{box-shadow:0 0 0 3px var(--now)}
+.qa-msg{min-height:1.6rem;padding:.25rem .6rem 0;font-size:.95rem;color:var(--ink)}
+.qa-msg button{margin:0 .25rem .2rem 0;padding:.15rem .7rem 0;border-radius:1rem;background:var(--chip);border:1px solid var(--pane-b)}
+.qa-msg button:hover{background:var(--now);color:#3A2A10}
+.right-head{display:flex;align-items:center;gap:.9rem}
+.glass{background:var(--pane);border:1px solid var(--pane-b);backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);box-shadow:0 .6rem 1.6rem rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.55)}
+.countdown{width:100%;padding:.7rem 1rem .4rem;border-radius:1.1rem;text-align:center}
+.countdown small{display:block;font-size:1rem;color:var(--muted)}
+.countdown b{font-family:var(--font-main);font-weight:400;font-size:1.5rem;color:var(--title);white-space:nowrap}
+.smoke{display:flex;align-items:center;gap:.5rem;padding:.35rem .5rem .1rem .9rem;border-radius:2rem;font-family:var(--font-main);color:var(--title);font-size:1.15rem}
+.smoke button{width:1.7rem;height:1.7rem;border-radius:50%;background:var(--title);color:#fff;line-height:1.5rem;font-size:1.1rem;padding-top:.1rem}
+.pill{padding:.45rem 1.1rem .15rem;border-radius:2rem;font-family:var(--font-main);font-size:.95rem;color:var(--title)}
+.pill:hover{background:var(--now);color:#3A2A10}
+.pill.solid{background:var(--title);color:#FFF4DA}
+.pill.solid:hover{background:var(--now);color:#3A2A10}
+
+/* ---------- glass cards ---------- */
+main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(13rem,.62fr);grid-template-rows:repeat(2,minmax(0,1fr));gap:1.3rem;margin-top:.7rem;min-height:0}
+.card{position:relative;display:flex;flex-direction:column;min-height:0;padding:1.1rem 1.4rem 1rem;border-radius:1.2rem;overflow:hidden;transition:transform .4s ease,box-shadow .4s,border-color .4s}
+.card::before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.28) 0%,rgba(255,255,255,0) 38%);pointer-events:none}
+.card.now{border-color:var(--now);border-width:2px;transform:scale(1.015);box-shadow:0 0 0 .25rem rgba(242,181,68,.25),0 .8rem 2rem rgba(0,0,0,.18)}
+.card h2{font-family:var(--font-main);font-weight:400;font-size:1.6rem;color:var(--title);line-height:1.4}
+.card .time{position:absolute;right:1.4rem;top:1.3rem;font-family:var(--font-main);font-size:.95rem;color:var(--muted)}
+.card.now .time{color:var(--title)}
+.sun{position:absolute;right:-1.2rem;top:-1.2rem;width:4.4rem;height:4.4rem;border-radius:50%;background:radial-gradient(circle,#FFE27A 0 35%,rgba(255,226,122,.0) 70%);opacity:0;transition:opacity .6s;pointer-events:none}
+.card.now .sun{opacity:1}
+ul{list-style:none;padding:0;overflow:auto;margin-top:.4rem;padding-right:6.6rem;flex:1;min-height:0}
+li{display:flex;align-items:center;gap:.7rem;padding:.2rem 0;font-size:1.15rem;line-height:1.5;cursor:pointer;user-select:none}
+.box{flex:none;width:1.25rem;height:1.25rem;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;opacity:.8;transition:background .25s}
+.box svg{width:.8rem;height:.8rem;opacity:0;stroke:var(--pane-b)}
+li.done .box{background:var(--ink)}
+li.done .box svg{opacity:1;stroke:#fff}
+body[data-band="pm"] li.done .box svg{stroke:#14203A}
+li.done span.t{text-decoration:line-through;color:var(--muted)}
+li .p{color:#E24B4A;font-weight:700;margin-left:.2rem;letter-spacing:-.1em}
+body[data-band="pm"] li .p{color:#FF8A80}
+.add{display:flex;gap:.5rem;margin-top:.4rem;padding-right:6.6rem}
+.add input{flex:1;min-width:0;padding:.3rem .2rem 0;border:0;border-bottom:2px solid var(--title);background:transparent;font-size:1.05rem;outline:none}
+.add input::placeholder{color:var(--muted)}
+.add button{width:1.9rem;height:1.9rem;border-radius:50%;background:var(--title);color:#fff;font-size:1.2rem;line-height:1.6rem}
+.plant{position:absolute;right:.8rem;bottom:.2rem;width:6.4rem;pointer-events:none}
+.plant svg{width:100%;display:block;overflow:visible;transform-origin:50% 100%;animation:sway 5.5s ease-in-out infinite;animation-delay:var(--sw)}
+@keyframes sway{0%,100%{transform:rotate(-1.8deg)}50%{transform:rotate(1.8deg)}}
+.pl{opacity:0;transform:scale(.55);transform-origin:60px 142px;transition:opacity .7s ease,transform .9s cubic-bezier(.2,1.5,.4,1)}
+.pl.on{opacity:1;transform:none}
+
+/* ---------- corner: dock + fridge (ART SLOT: fridge + sticky notes) ---------- */
+.corner{grid-column:4;grid-row:1 / span 2;display:flex;flex-direction:column;align-items:center;justify-content:space-between;min-height:0}
+.top-stack{width:100%;display:flex;flex-direction:column;gap:.8rem;align-items:center}
+.dock{display:flex;align-items:center;justify-content:center;gap:.7rem}
+.gear{position:fixed;left:1rem;bottom:1rem;z-index:5;width:2.6rem;height:2.6rem;border-radius:50%;display:grid;place-items:center;color:var(--title);opacity:.75;transition:opacity .2s,transform .2s}
+.gear:hover{opacity:1;transform:rotate(30deg);background:var(--now);color:#3A2A10}
+.gear svg{width:1.3rem;height:1.3rem;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.dock>button{position:relative;width:3.2rem;height:3.2rem;border-radius:50%;display:grid;place-items:center;color:var(--title);transition:transform .2s}
+.dock>button:hover{transform:scale(1.12);background:var(--now);color:#3A2A10}
+.dock svg{width:1.5rem;height:1.5rem;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.dock .badge{position:absolute;right:-.2rem;top:-.2rem;min-width:1.2rem;height:1.2rem;padding-top:.1rem;border-radius:.7rem;background:var(--title);color:#fff;font-size:.75rem;text-align:center;line-height:1.1rem}
+.fridge{position:relative;width:min(11.5rem,100%);flex:none;margin-bottom:.1rem}
+.fridge svg{width:100%;display:block;overflow:visible;filter:drop-shadow(0 .5rem .6rem rgba(0,0,0,.25))}
+.fridge .hot{cursor:pointer;transition:transform .25s}
+.fridge .hot:hover{transform:translateY(-3px)}
+.fridge .notes-hot:hover{transform:rotate(-2deg) scale(1.05)}
+.fridge-cap{display:flex;justify-content:space-around;font-size:.95rem;margin-top:.2rem;color:var(--ink)}
+
+/* ---------- popup ---------- */
+.modal{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:rgba(10,20,15,.38);backdrop-filter:blur(3px)}
+.modal.open{display:flex}
+.sheet{position:relative;width:min(34rem,90vw);max-height:80vh;overflow:auto;padding:1.6rem 1.8rem;border-radius:1.4rem;color:var(--ink)}
+.sheet.glass{background:var(--pane);backdrop-filter:blur(26px) saturate(1.4)}
+body[data-band="mid"] .sheet.glass,body[data-band="am"] .sheet.glass{background:rgba(255,255,255,.62)}
+.sheet h3{font-family:var(--font-main);font-weight:400;font-size:2rem;color:var(--title);margin-bottom:.6rem}
+.sheet h4{font-family:var(--font-main);font-weight:400;font-size:1.15rem;color:var(--title);margin:.8rem 0 .2rem}
+.sheet li{cursor:default;list-style:disc;display:list-item;margin-left:1.4rem;padding:.05rem 0}
+.sheet .x{position:absolute;right:1rem;top:.7rem;font-size:1.8rem;line-height:1;color:var(--title)}
+.sticky-sheet{background:rgba(255,238,140,.92)!important;color:#4A3A10}
+.sticky-sheet h3,.sticky-sheet h4,.sticky-sheet .x{color:#6A4A10}
+
+/* ---------- preview switcher + toast (mockup chrome, not part of the design) ---------- */
+.preview{position:fixed;left:50%;transform:translateX(-50%);bottom:.5rem;z-index:60;display:flex;align-items:center;gap:.3rem;padding:.3rem .5rem;border-radius:2rem;background:rgba(0,0,0,.55);color:#fff;font:12px/1 system-ui,sans-serif}
+.preview button{padding:.35rem .7rem;border-radius:1rem;color:#fff}
+.preview button.on{background:#fff;color:#222}
+.toast{position:fixed;left:50%;bottom:2.4rem;transform:translate(-50%,20px);z-index:70;padding:.6rem 1.2rem .3rem;border-radius:1.2rem;background:rgba(0,0,0,.7);color:#fff;font-size:1rem;opacity:0;transition:all .3s;pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- narrow screens (bonus) ---------- */
+@media (max-width:900px){
+  html{font-size:14px}
+  body{overflow:auto}
+  .app{height:auto;min-height:100%}
+  header{grid-template-columns:1fr}
+  h1{font-size:2.6rem}
+  .right-head{flex-wrap:wrap}
+  main{grid-template-columns:1fr}
+  .card{min-height:15rem}
+  .corner{grid-column:1;grid-row:auto;flex-direction:row;align-items:flex-end;gap:1rem;margin-top:1rem}
+  .garland{overflow-x:auto;overflow-y:hidden}
+  .garland>*{min-width:900px}
+  .preview{position:static;margin:1rem auto;width:max-content}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-band="mid">
+
+<!-- shared SVG defs (placeholder art) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <radialGradient id="glowg"><stop offset="0" stop-color="#FFE9A0" stop-opacity=".95"/><stop offset=".45" stop-color="#FFD470" stop-opacity=".45"/><stop offset="1" stop-color="#FFD470" stop-opacity="0"/></radialGradient>
+    <symbol id="bloom" viewBox="-12 -12 24 24"><g fill="var(--petal,#F08FA8)"><circle cy="-6.5" r="5"/><circle cx="6.2" cy="-2" r="5"/><circle cx="3.8" cy="5.3" r="5"/><circle cx="-3.8" cy="5.3" r="5"/><circle cx="-6.2" cy="-2" r="5"/></g><circle r="3.4" fill="#F6C945"/></symbol>
+    <symbol id="bud" viewBox="-8 -10 16 20"><ellipse cy="0" rx="4.6" ry="7" fill="var(--petal,#F08FA8)"/><path d="M-5 5Q0 0 5 5Q0 10 -5 5Z" fill="#4C9A3F"/></symbol>
+    <path id="leaf" d="M0 0C6 -9 18 -9 25 0C18 9 6 9 0 0Z" fill="#4C9A3F"/>
+    <path id="leaf2" d="M0 0C6 -9 18 -9 25 0C18 9 6 9 0 0Z" fill="#5FB04C"/>
+  </defs>
+</svg>
+
+<div class="bg" id="bg"></div>
+<div class="motes" id="motes"></div>
+
+<div class="app">
+  <!-- Edison garland: one strand, left half gold hardware (Beb), right half black hardware (Beba) -->
+  <div class="garland" id="garland"></div>
+
+  <header>
+    <div>
+      <h1 id="greeting">Good afternoon!</h1>
+      <div class="date" id="date"></div>
+    </div>
+    <form class="qa" id="qa" autocomplete="off">
+      <input id="qa-input" type="text" placeholder="Quick add: Call the plumber @home #repairs" aria-label="Quick add an item" />
+      <div class="qa-msg" id="qa-msg" aria-live="polite"></div>
+    </form>
+    <div class="right-head">
+      <button class="pill glass" data-toast="Plan tomorrow (mockup: not wired)">Plan tomorrow</button>
+      <button class="pill solid" data-toast="End day (mockup: not wired)">End day</button>
+    </div>
+  </header>
+
+  <main id="grid">
+    <aside class="corner">
+      <div class="top-stack">
+        <div class="countdown glass"><small id="cd-label">Holiday in</small><b id="cd">...</b></div>
+        <div class="dock" id="dock">
+          <div class="smoke glass"><span id="smokes">3</span><button id="smoke-plus" aria-label="Add a smoke break">+</button></div>
+          <button class="glass" data-toast="Planner popup (mockup: not wired)" aria-label="Planner"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M8.5 13l2.5 2.5L16 10.5"/></svg></button>
+          <button class="glass" data-toast="Drawer popup (mockup: not wired)" aria-label="Drawer, 2 items"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 12h18M10 15.5h4"/></svg><span class="badge">2</span></button>
+        </div>
+      </div>
+
+      <div class="fridge">
+        <!-- ART SLOT: fridge + sticky notes. Door click = Food/Menu, sticky notes = Notes -->
+        <svg viewBox="0 0 150 300" role="group" aria-label="Fridge">
+          <ellipse cx="75" cy="296" rx="62" ry="6" fill="rgba(0,0,0,.18)"/>
+          <g class="hot" id="fridge-hot" tabindex="0" role="button" aria-label="Open Food and Menu">
+            <rect x="12" y="6" width="126" height="286" rx="14" fill="#EEF3F1" stroke="#7C8E89" stroke-width="3"/>
+            <path d="M12 104H138" stroke="#7C8E89" stroke-width="3"/>
+            <rect x="118" y="30" width="7" height="50" rx="3.5" fill="#9AABA6"/>
+            <rect x="118" y="122" width="7" height="86" rx="3.5" fill="#9AABA6"/>
+            <circle cx="36" cy="150" r="7" fill="#E86F8F"/><circle cx="62" cy="176" r="7" fill="#6FA8DC"/>
+            <rect x="28" y="198" width="44" height="34" rx="2" fill="#FFFDF2" stroke="#D8CFA8"/><path d="M34 208h30M34 216h22M34 224h26" stroke="#C9B88F" stroke-width="2"/>
+          </g>
+          <g class="hot notes-hot" id="notes-hot" tabindex="0" role="button" aria-label="Open Notes" style="transform-origin:62px 54px">
+            <g transform="rotate(-7 46 48)"><rect x="24" y="22" width="48" height="46" fill="#FFB8C8" stroke="#E08AA0"/><path d="M31 36h30M31 44h22" stroke="#C96A82" stroke-width="2.4"/></g>
+            <g transform="rotate(6 84 40)"><rect x="62" y="16" width="46" height="46" fill="#B8E6A8" stroke="#8CC47C"/><path d="M69 30h28M69 38h20" stroke="#5E9A4E" stroke-width="2.4"/></g>
+            <g transform="rotate(-2 66 56)"><rect x="42" y="38" width="50" height="50" fill="#FFE98A" stroke="#D9BE4E"/><path d="M50 53h32M50 62h24M50 71h28" stroke="#B8982A" stroke-width="2.4"/><circle cx="67" cy="42" r="4" fill="#E24B4A"/></g>
+          </g>
+        </svg>
+        <div class="fridge-cap"><span>Fridge</span><span>Notes</span></div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<button class="gear glass" data-toast="Download, restore, archive folder (mockup: not wired)" aria-label="Settings and backups"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg></button>
+<div class="modal" id="modal"><div class="sheet glass" id="sheet"></div></div>
+<div class="preview" id="preview"><span style="padding:0 .4rem;opacity:.7">Preview time of day:</span>
+  <button data-b="auto" class="on">Auto</button><button data-b="am">Morning</button><button data-b="mid">Daytime</button><button data-b="pm">Evening</button></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===================== data (sample) ===================== */
+const CARDS = [
+  {key:"morning", title:"Morning",  time:"10:00 – 14:00", band:"am",  petal:"#F08FA8", sw:"0s",
+   items:[{t:"Take meds",d:1},{t:"Make coffee",d:1},{t:"Water the plants x3",d:0},{t:"Pack lunch",d:0}]},
+  {key:"daytime", title:"Daytime",  time:"14:00 – 18:00", band:"mid", petal:"#F6C945", sw:"-1.2s",
+   items:[{t:"Stand-up call",d:0},{t:"Send invoice",d:0,p:"!!"},{t:"Walk the dog",d:0}]},
+  {key:"evening", title:"Evening",  time:"18:00 – 22:00", band:"pm",  petal:"#B79CF0", sw:"-2.4s",
+   items:[{t:"Cook dinner",d:0},{t:"Call mum",d:0},{t:"Read a chapter",d:0}]},
+  {key:"work",    title:"Work",                            petal:"#F08FA8", sw:"-3.1s",
+   items:[{t:"Review the PR",d:1},{t:"Plan next sprint",d:1},{t:"Reply to Dana",d:1},{t:"Fix login bug",d:0,p:"!"},{t:"Update the roadmap",d:0}]},
+  {key:"home",    title:"Home",                            petal:"#FF9A6B", sw:"-4.0s",
+   items:[{t:"Fix the tap",d:0},{t:"Hang the shelf",d:0,p:"!"},{t:"Sort the laundry",d:1},{t:"Book the boiler service",d:0}]},
+  {key:"shopping",title:"Shopping",                        petal:"#7FC8F8", sw:"-1.9s",
+   items:[{t:"Milk",d:0},{t:"Eggs",d:0},{t:"Bread",d:0},{t:"Basil",d:1}]},
+];
+const BULBS = [ // 12 bulbs on one strand: 0-5 gold (Beb), 6-11 black (Beba)
+  "Trash out","","Call the vet","","","",
+  "","Pay the rent","","Order plants","",""
+].map(t => ({text:t, on:!!t}));
+const FRIDGE = {Dinner:["Pasta","Tacos","Greek salad"], Lunch:["Soup"], Snacks:["Hummus and carrots"]};
+const NOTES  = ["Passport expires in March","Anniversary dinner: book by Friday","Ask Dana about the invoice"];
+
+/* ===================== time of day ===================== */
+// same bands as the greeting: morning 6-14, afternoon 14-18, evening 18-6
+const bandFromHour = h => (h >= 6 && h < 14) ? "am" : (h >= 14 && h < 18) ? "mid" : "pm";
+const GREET = {am:"Good morning!", mid:"Good afternoon!", pm:"Good evening!"};
+const NOW_CARD = {am:"morning", mid:"daytime", pm:"evening"};
+let forced = null;
+function currentBand(){ return forced || bandFromHour(new Date().getHours()); }
+function applyBand(){
+  const b = currentBand();
+  document.body.dataset.band = b;
+  document.getElementById("greeting").textContent = GREET[b];
+  document.querySelectorAll(".card").forEach(c => c.classList.toggle("now", c.dataset.key === NOW_CARD[b]));
+  document.querySelectorAll("#preview button").forEach(x => x.classList.toggle("on", x.dataset.b === (forced || "auto")));
+  buildMotes();
+}
+
+/* ===================== placeholder background scenes ===================== */
+/* ART SLOT: replace these three generated scenes with real images, e.g.
+   layer.innerHTML = '<img src="art/bg-am.webp" alt="">' */
+const SCENES = {
+  am:  {sky:["#FFD6B0","#FDE9D2","#CDE9EE"], sun:[330,300,70,"#FFF0C0"], hills:["#B7DDA0","#8FC27A","#6BAA5E"], leaf:["#4C9A3F","#7DBE5A"], glass:"rgba(255,255,255,.35)"},
+  mid: {sky:["#7CCBEA","#B9E4F2","#E8F6E4"], sun:[1180,150,64,"#FFF3B0"], hills:["#A9D98E","#7DC06B","#55A44F"], leaf:["#3F8A3A","#6FBF5E"], glass:"rgba(255,255,255,.4)"},
+  pm:  {sky:["#1D1B4A","#6A4A86","#F2A26A"], sun:[1230,140,38,"#F4F0DC"], hills:["#2D5A66","#1F4652","#173843"], leaf:["#1E5A4A","#2F7A5E"], glass:"rgba(255,200,130,.28)", stars:true, warm:true},
+};
+function sceneSVG(k){
+  const s = SCENES[k], [sx,sy,sr,sc] = s.sun;
+  let stars = "";
+  if (s.stars) for (let i=0;i<46;i++){ const x=(i*149)%1600, y=(i*83)%330; stars += `<circle cx="${x}" cy="${y}" r="${(i%3)?1.2:2}" fill="#fff" opacity="${.35+(i%4)*.15}"/>`; }
+  const leaves = [[-40,640,300,-35],[120,720,260,-62],[1460,700,320,205],[1600,560,260,235],[780,860,240,-95],[-20,300,220,10],[1500,260,200,170]]
+    .map(([x,y,l,r],i)=>`<g transform="translate(${x} ${y}) rotate(${r}) scale(${l/25})" filter="url(#bl${k})" opacity=".9"><path d="M0 0C6 -9 18 -9 25 0C18 9 6 9 0 0Z" fill="${s.leaf[i%2]}"/></g>`).join("");
+  const bokeh = [[260,180,60],[700,120,40],[1100,240,70],[1380,90,50],[520,400,34]].map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" opacity="${s.warm?.07:.16}" filter="url(#bl${k})"/>`).join("");
+  const flowers = [[200,560],[420,590],[760,570],[1000,600],[1320,566],[1500,600]].map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="9" fill="${["#F4A0B8","#FFE27A","#FFFFFF"][i%3]}" opacity=".85"/>`).join("");
+  const house = `<g transform="translate(1040 330)"><path d="M0 220V90Q0 0 120 0Q240 0 240 90V220Z" fill="${s.glass}" stroke="rgba(255,255,255,.55)" stroke-width="3"/><path d="M120 0V220M60 14V220M180 14V220M0 100H240" stroke="rgba(255,255,255,.45)" stroke-width="2" fill="none"/>${s.warm?'<rect x="6" y="30" width="228" height="190" fill="#FFC070" opacity=".28"/>':''}</g>`;
+  return `<svg viewBox="0 0 1600 820" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs><linearGradient id="sk${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s.sky[0]}"/><stop offset=".55" stop-color="${s.sky[1]}"/><stop offset="1" stop-color="${s.sky[2]}"/></linearGradient><filter id="bl${k}"><feGaussianBlur stdDeviation="3"/></filter></defs>
+  <rect width="1600" height="820" fill="url(#sk${k})"/>${stars}
+  <circle cx="${sx}" cy="${sy}" r="${sr*3.2}" fill="${sc}" opacity=".22"/><circle cx="${sx}" cy="${sy}" r="${sr*1.8}" fill="${sc}" opacity=".3"/><circle cx="${sx}" cy="${sy}" r="${sr}" fill="${sc}"/>
+  <path d="M0 470Q260 390 560 460T1120 440T1600 470V820H0Z" fill="${s.hills[0]}"/>${house}
+  <path d="M0 540Q340 470 700 540T1600 520V820H0Z" fill="${s.hills[1]}"/>
+  <path d="M0 620Q420 560 820 620T1600 600V820H0Z" fill="${s.hills[2]}"/>${flowers}${bokeh}${leaves}</svg>`;
+}
+function buildBackgrounds(){
+  const bg = document.getElementById("bg");
+  ["am","mid","pm"].forEach(k => { const d = document.createElement("div"); d.className="bg-layer"; d.dataset.b=k; d.innerHTML = sceneSVG(k); bg.append(d); });
+}
+function buildMotes(){
+  const m = document.getElementById("motes"); m.innerHTML = "";
+  const n = currentBand()==="pm" ? 26 : 18;
+  for (let i=0;i<n;i++){
+    const e = document.createElement("i"); e.className="mote";
+    e.style.cssText = `left:${(i*37+11)%100}%;top:${40+(i*23)%55}%;--d:${9+(i%7)*2}s;--dl:${-(i*1.7)}s;--dx:${((i%5)-2)*4}vw`;
+    m.append(e);
+  }
+}
+
+/* ===================== Edison garland ===================== */
+/* ART SLOT: bulb = socket (gold | black) + glass off + glass on. Drawn here as one inline SVG. */
+const HW = {beb:{main:"#D4A93C", dark:"#8A6A1A", wire:"#C79A2E"}, beba:{main:"#2A2A2E", dark:"#0E0E10", wire:"#1E1E22"}};
+function bulbSVG(hw){
+  return `<svg viewBox="0 0 40 74" aria-hidden="true">
+    <circle class="glow" cx="20" cy="46" r="30" fill="url(#glowg)"/>
+    <rect x="12" y="0" width="16" height="18" rx="2.5" fill="${hw.main}" stroke="${hw.dark}" stroke-width="1"/>
+    <path d="M12 5h16M12 9.5h16M12 14h16" stroke="${hw.dark}" stroke-width="1.2" opacity=".7"/>
+    <path class="glass" d="M13 18H27C27 25 36 30 36 44C36 58 27 66 20 70C13 66 4 58 4 44C4 30 13 25 13 18Z"/>
+    <path class="fil" d="M16 24V42Q20 56 24 42V24"/>
+  </svg>`;
+}
+function buildGarland(){
+  const g = document.getElementById("garland"), N = BULBS.length, W = 1200/N;
+  let dL = "M0 14", dR = "M"+(W*N/2)+" 14";
+  for (let i=0;i<N;i++){ const seg = `Q${W*i+W/2} 48 ${W*(i+1)} 14`; if (i<N/2) dL += " "+seg; else dR += " "+seg; }
+  // keep the left strand starting at x=0
+  g.innerHTML = `<svg class="wire" viewBox="0 0 1200 56" preserveAspectRatio="none" aria-hidden="true">
+      <path d="${dL}" stroke="${HW.beb.wire}"/><path d="${dR}" stroke="${HW.beba.wire}"/></svg>`;
+  for (let i=0;i<=N;i++){
+    const p = document.createElement("i"); p.className="post"; p.style.left = (i/N*100)+"%";
+    p.style.background = i<=N/2 ? HW.beb.main : HW.beba.main; g.append(p);
+  }
+  const plate = document.createElement("div"); plate.className="centerplate"; plate.textContent="Beb ♥ Beba"; g.append(plate);
+  BULBS.forEach((b,i) => {
+    const hw = i < N/2 ? HW.beb : HW.beba, who = i < N/2 ? "Beb" : "Beba";
+    const el = document.createElement("div"); el.className="bulb"; el.style.left = ((i+.5)/N*100)+"%"; el.style.setProperty("--sw", (-(i*.7))+"s");
+    el.innerHTML = `<button type="button">${bulbSVG(hw)}</button><span class="tag"></span>`;
+    const btn = el.querySelector("button"), tag = el.querySelector(".tag");
+    const paint = () => {
+      el.classList.toggle("on", b.on);
+      tag.textContent = b.on ? b.text : "add a request";
+      tag.classList.toggle("empty", !b.on);
+      btn.setAttribute("aria-label", b.on ? `${who}: ${b.text}. Press to mark done` : `${who}: empty light. Press to add a request`);
+    };
+    btn.addEventListener("click", () => {
+      if (b.on){ b.on = false; b.text = ""; paint(); toast(`${who}: marked done`); return; }
+      if (el.querySelector("input")) return;
+      const inp = document.createElement("input"); inp.placeholder = `${who}, can you...`; inp.setAttribute("aria-label", `Request for ${who}`);
+      tag.replaceWith(inp); inp.focus();
+      let finished = false;
+      const end = commit => {
+        if (finished) return; finished = true;
+        const v = inp.value.trim();
+        inp.replaceWith(tag);
+        if (commit && v){ b.text = v; b.on = true; }
+        paint();
+      };
+      inp.addEventListener("keydown", e => { if (e.key==="Enter"){ e.preventDefault(); end(true); } else if (e.key==="Escape"){ end(false); } });
+      inp.addEventListener("blur", () => end(false));
+    });
+    paint(); g.append(el);
+  });
+}
+
+/* ===================== cards + plants ===================== */
+/* ART SLOT: plant = base + 4 growth layers, same canvas, anchored bottom-centre.
+   The base is a complete plant (so an empty card is never a bare sprout);
+   each layer only adds fullness: leaves, buds, side stems, blooms. */
+function plantSVG(){
+  const L = (x,y,r,s=1,u="leaf") => `<use href="#${u}" transform="translate(${x} ${y}) rotate(${r}) scale(${s})"/>`;
+  return `<svg viewBox="0 0 120 170" aria-hidden="true">
+   <g class="base">
+     <path d="M32 140H88L82 168H38Z" fill="#C4673A"/><rect x="28" y="134" width="64" height="10" rx="3" fill="#D6794A"/>
+     <path d="M60 138Q56 104 60 70" stroke="#3F8A3A" stroke-width="3.4" fill="none" stroke-linecap="round"/>
+     ${L(60,122,-28,1)}${L(60,122,208,1)}${L(60,100,-35,1)}${L(60,100,215,1)}${L(60,82,-30,.9)}${L(60,82,210,.9)}
+     <use href="#bud" x="52" y="48" width="16" height="22"/>
+   </g>
+   <g class="pl" data-l="1">${L(60,132,-10,1.1,"leaf2")}${L(60,132,190,1.1,"leaf2")}${L(60,92,-60,.9,"leaf2")}${L(60,92,240,.9,"leaf2")}</g>
+   <g class="pl" data-l="2"><path d="M60 112Q40 100 28 82" stroke="#3F8A3A" stroke-width="2.8" fill="none" stroke-linecap="round"/>${L(40,98,-150,.8)}${L(34,90,-90,.8)}${L(28,82,-30,.7)}<use href="#bud" x="19" y="62" width="14" height="20"/></g>
+   <g class="pl" data-l="3"><path d="M60 106Q82 96 94 80" stroke="#3F8A3A" stroke-width="2.8" fill="none" stroke-linecap="round"/>${L(76,96,-20,.8)}${L(86,88,30,.7)}<use href="#bloom" x="84" y="64" width="22" height="22"/></g>
+   <g class="pl" data-l="4">${L(60,70,-90,.9,"leaf2")}<use href="#bloom" x="46" y="34" width="28" height="28"/><use href="#bloom" x="20" y="48" width="18" height="18"/><use href="#bloom" x="94" y="44" width="18" height="18"/>${L(60,64,-130,.8)}${L(60,64,-50,.8)}</g>
+  </svg>`;
+}
+function growPlant(card, c){
+  const total = c.items.length, done = c.items.filter(i=>i.d).length;
+  const layers = total ? Math.round(done/total*4) : 0;
+  card.querySelectorAll(".pl").forEach(g => g.classList.toggle("on", +g.dataset.l <= layers));
+}
+function renderCard(c){
+  const el = document.querySelector(`.card[data-key="${c.key}"]`);
+  const ul = el.querySelector("ul"); ul.innerHTML = "";
+  c.items.forEach((it,i) => {
+    const li = document.createElement("li"); li.className = it.d ? "done" : "";
+    const cnt = it.t.match(/\sx(\d+)$/);
+    li.innerHTML = `<span class="box"><svg viewBox="0 0 24 24" fill="none" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L19 7"/></svg></span><span class="t"></span>${it.p?`<span class="p">${it.p}</span>`:""}`;
+    li.querySelector(".t").textContent = cnt ? it.t.replace(/\sx\d+$/,"")+"  "+(it.d?cnt[1]:0)+"/"+cnt[1] : it.t;
+    li.addEventListener("click", () => { it.d = it.d ? 0 : 1; renderCard(c); });
+    ul.append(li);
+  });
+  growPlant(el, c);
+}
+function buildCards(){
+  const grid = document.getElementById("grid"), corner = grid.querySelector(".corner");
+  CARDS.forEach(c => {
+    const el = document.createElement("section"); el.className = "card glass"; el.dataset.key = c.key;
+    el.style.setProperty("--petal", c.petal);
+    el.innerHTML = `<div class="sun"></div><h2>${c.title}</h2>${c.time?`<span class="time">${c.time}</span>`:""}
+      <ul></ul>
+      <form class="add" autocomplete="off"><input type="text" placeholder="Add something..." aria-label="Add to ${c.title}"/><button type="submit" aria-label="Add">+</button></form>
+      <div class="plant" style="--sw:${c.sw}">${plantSVG()}</div>`;
+    el.querySelector("form").addEventListener("submit", e => {
+      e.preventDefault(); const inp = el.querySelector("input"), v = inp.value.trim();
+      if (v){ c.items.push({t:v,d:0}); inp.value=""; renderCard(c); }
+    });
+    grid.insertBefore(el, corner); renderCard(c);
+  });
+}
+
+/* ===================== quick add (@card routing, simplified) ===================== */
+const ALIAS = {morning:"morning",am:"morning",daytime:"daytime",mid:"daytime",evening:"evening",pm:"evening",work:"work",home:"home",shopping:"shopping",groceries:"shopping"};
+function wireQuickAdd(){
+  const form = document.getElementById("qa"), inp = document.getElementById("qa-input"), msg = document.getElementById("qa-msg");
+  const place = (text, key) => { const c = CARDS.find(x=>x.key===key); c.items.push({t:text,d:0}); renderCard(c); msg.textContent = `Added 1 item to ${c.title}`; inp.value=""; };
+  form.addEventListener("submit", e => {
+    e.preventDefault(); const raw = inp.value.trim(); if (!raw) return;
+    const m = raw.match(/@(\w+)/), key = m && ALIAS[m[1].toLowerCase()];
+    const text = raw.replace(/@\w+/g,"").replace(/#[\w-]+/g,"").replace(/\s+/g," ").trim();
+    if (!text) return;
+    if (key) return place(text, key);
+    msg.innerHTML = "Which card? ";
+    CARDS.forEach(c => { const b = document.createElement("button"); b.type="button"; b.textContent=c.title; b.onclick = () => place(text, c.key); msg.append(b); });
+  });
+  inp.addEventListener("input", () => { if (msg.querySelector("button")) msg.textContent = ""; });
+}
+
+/* ===================== popups ===================== */
+const modal = document.getElementById("modal"), sheet = document.getElementById("sheet");
+function openSheet(title, html, cls=""){
+  sheet.className = "sheet glass " + cls;
+  sheet.innerHTML = `<button class="x" aria-label="Close">&times;</button><h3>${title}</h3>${html}`;
+  modal.classList.add("open"); sheet.querySelector(".x").onclick = closeSheet;
+}
+function closeSheet(){ modal.classList.remove("open"); }
+modal.addEventListener("click", e => { if (e.target === modal) closeSheet(); });
+addEventListener("keydown", e => { if (e.key === "Escape") closeSheet(); });
+function wireFridge(){
+  const act = (id, fn) => { const n = document.getElementById(id); n.addEventListener("click", fn); n.addEventListener("keydown", e => { if (e.key==="Enter"||e.key===" "){ e.preventDefault(); fn(); } }); };
+  act("fridge-hot", () => openSheet("Fridge", Object.entries(FRIDGE).map(([k,v]) => `<h4>${k}</h4><ul>${v.map(x=>`<li>${x}</li>`).join("")}</ul>`).join("")));
+  document.getElementById("notes-hot").addEventListener("click", e => e.stopPropagation());
+  act("notes-hot", () => openSheet("Notes", `<ul>${NOTES.map(x=>`<li>${x}</li>`).join("")}</ul>`, "sticky-sheet"));
+}
+
+/* ===================== header bits ===================== */
+const ord = n => { const v=n%100; if (v>=11&&v<=13) return "th"; return ({1:"st",2:"nd",3:"rd"})[n%10]||"th"; };
+function header(){
+  const d = new Date();
+  document.getElementById("date").textContent = `${d.toLocaleDateString("en-GB",{weekday:"long"})}, ${d.getDate()}${ord(d.getDate())} of ${d.toLocaleDateString("en-GB",{month:"long"})}`;
+  const target = new Date(d.getFullYear(), 11, 24, 18, 0, 0); if (target < d) target.setFullYear(d.getFullYear()+1);
+  const tick = () => { let s = Math.max(0, Math.floor((target - new Date())/1000)); const dd=Math.floor(s/86400); s%=86400; const hh=Math.floor(s/3600); s%=3600; const mm=Math.floor(s/60); s%=60;
+    document.getElementById("cd").textContent = `${dd}d ${String(hh).padStart(2,"0")}h ${String(mm).padStart(2,"0")}m ${String(s).padStart(2,"0")}s`; };
+  tick(); setInterval(tick, 1000);
+  document.getElementById("smoke-plus").onclick = () => { const n = document.getElementById("smokes"); n.textContent = +n.textContent + 1; };
+}
+let toastT;
+function toast(t){ const e = document.getElementById("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(()=>e.classList.remove("show"), 1800); }
+document.addEventListener("click", e => { const b = e.target.closest("[data-toast]"); if (b) toast(b.dataset.toast); });
+document.getElementById("preview").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; forced = b.dataset.b === "auto" ? null : b.dataset.b; applyBand(); });
+
+/* ===================== go ===================== */
+buildBackgrounds(); buildGarland(); buildCards(); wireQuickAdd(); wireFridge(); header(); applyBand();
+setInterval(() => { if (!forced) applyBand(); }, 60000);
+</script>
+</body>
+</html>

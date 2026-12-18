@@ -154,6 +154,23 @@ export function makeSortable(listEl, { onReorder, onReorderFolders }) {
   listEl.addEventListener("dragend", endDrag);
 }
 
+// Let an element that stands in for an item (a bulb of the light garland) be dragged
+// onto another card like a row can be. It carries the item named in its
+// data-item-id; with none (an empty bulb) there is nothing to drag.
+export function makeItemDragSource(node, fromKey) {
+  node.addEventListener("dragstart", (e) => {
+    if (!node.dataset.itemId) { e.preventDefault(); return; }
+    dragSrc = node;
+    dragFromKey = fromKey;
+    dragFolder = null;
+    dragGroup = [];
+    node.classList.add("opacity-50");
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", node.dataset.itemId);
+  });
+  node.addEventListener("dragend", endDrag);
+}
+
 // Make a whole card (or any element, such as a button standing in for a hidden
 // card) accept items dragged from a different card.
 // onDrop(fromCardKey, itemId, target) where target is {} (dropped on empty card

@@ -2,714 +2,434 @@
 <html lang="en">
 
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link href="./output.css" rel="stylesheet" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Borel&family=Pacifico&display=swap" rel="stylesheet">
-    <script src="https://kit.fontawesome.com/d879469828.js" crossorigin="anonymous"></script>
-    <title id="page-title"></title>
-    <link rel="icon" type="image/x-icon" href="images/fav.ico" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- The time-of-day look, set before the first paint (day-view.js keeps it right from then on) -->
+  <script>
+    (() => { const h = new Date().getHours(); document.documentElement.dataset.band = h >= 6 && h < 14 ? "am" : h >= 14 && h < 18 ? "mid" : "pm"; })();
+  </script>
+  <link href="./output.css" rel="stylesheet" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://kit.fontawesome.com/6d1adeb4f1.css" crossorigin="anonymous">
+  <title id="page-title"></title>
+  <link rel="icon" type="image/x-icon" href="images/fav.ico" />
 </head>
 
-<body data-day-offset="0" class="bg-neutral w-[85%] mx-auto">
-    <header class="flex justify-between">
-        <div class="flex flex-col items-center">
-            <h1 id="greeting"
-                class="text-9xl text-nowrap font-main text-main underline py-4 text-shadow-lg text-shadow-black/20">
-                Good morning!
-            </h1>
-            <h2 class="text-2xl font-sec font-bold text-white text-right mr-8 py-3">
-                Planning for <span id="today"></span>
-            </h2>
-            <!-- Quick add: "Call the plumber @home #repairs" (@card routes, #folder files) -->
-            <form data-quickadd class="w-full pr-8 pb-2">
-                <input type="text" data-quickadd-input autocomplete="off" aria-label="Quick add an item"
-                    placeholder="Quick add: Call the plumber @home #repairs"
-                    class="w-full rounded-full bg-white px-5 pt-[13px] pb-[3px] text-xl font-sec font-bold tracking-wide text-accents caret-accents placeholder:text-accents/50 focus:outline-none focus:ring-4 focus:ring-main" />
-                <div data-quickadd-msg aria-live="polite" class="mt-2 min-h-7 text-right font-sec text-white"></div>
-            </form>
-        </div>
-        <img src="images/garland.png" alt="Morning Image" class="h-64 w-[50%] object-fill pt-10" />
+<body class="planner" data-day-offset="0">
+  <div class="app">
+    <!-- The Edison garland: built by garland.js from the Beba and Beb ("Bebul") cards (kept in the popup below) -->
+    <div class="garland" data-garland>
+      <button type="button" class="plate" data-popup-open="people" title="Open Beba's and Bebul's lists">Beba ♥ Bebul</button>
+    </div>
+
+    <header class="top">
+      <h1 id="greeting">Good morning!</h1>
+      <h2 class="date">Planning for <span id="today"></span></h2>
+      <!-- Quick add: "Call the plumber @home #repairs" (@card routes, #folder files) -->
+      <form data-quickadd class="qa">
+        <input type="text" data-quickadd-input autocomplete="off" aria-label="Quick add an item"
+          placeholder="Quick add: Call the plumber @home #repairs" />
+        <div data-quickadd-msg aria-live="polite"></div>
+      </form>
+      <div class="actions">
+        <a href="./tomorrow.html" class="pill gold">Plan tomorrow...</a>
+        <button type="button" data-action="endday" id="endday" class="pill gold">End day!</button>
+      </div>
     </header>
-    <!-- Brown blocks section -->
-    <section class="flex justify-between">
-        <div class="flex gap-8">
-            <div class="bg-main p-8 rounded-lg relative">
-                <div data-countdown>
-                    <!-- view mode -->
-                    <div data-countdown-view class="hidden">
-                        <div class="flex items-start justify-between gap-3">
-                            <h3 data-countdown-title
-                                class="text-3xl font-main leading-loose text-white mb-2 pr-6 truncate">
-                            </h3>
 
-                            <!-- reset lives in the header, top-right (no absolute) -->
-                            <button type="button" data-countdown-reset class="p-2 shrink-0">
-                                <i class="fa-solid fa-rotate" style="color:#D9CBB3;"></i>
-                            </button>
-                        </div>
-
-                        <div class="mt-1 text-4xl font-main text-white">
-                            <span data-countdown-display class="inline-block min-w-[14ch]"
-                                style="font-variant-numeric: tabular-nums;">—</span>
-                        </div>
-
-                    </div>
-
-                    <!-- form mode -->
-                    <div data-countdown-form class="flex flex-col gap-3">
-                        <div class="relative">
-                            <input id="cd-when" data-countdown-when type="datetime-local"
-                                class="px-3 py-2 pr-10 text-white font-sec focus:outline-none" />
-                            <button type="button" data-open-picker class="absolute right-2 top-1/2 -translate-y-1/2"
-                                aria-label="Open date picker">
-                                <i class="fa-regular fa-calendar" style="color:#D9CBB3;"></i>
-                            </button>
-                        </div>
-
-                        <div class="flex items-end gap-3">
-                            <div class="basis-3/4">
-                                <input id="cd-label" data-countdown-label type="text" aria-label="Countdown label"
-                                    class="mt-1 leading-loose w-full border-b border-white px-3 py-2 focus:outline-none text-white font-sec"
-                                    placeholder="Vacation, launch, etc." />
-                            </div>
-                            <div class="basis-[15%]">
-                                <button type="button" data-countdown-start
-                                    class="w-full rounded-lg font-sec hover:bg-white text-white hover:text-neutral px-4 pt-3 pb-2 bg-neutral transition-colors">
-                                    Set
-                                </button>
-                            </div>
-                            <div class="flex-1"></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Plan tomorrow button (no stretching) -->
-            <div class="flex gap-4 flex-col">
-                <!-- Only shown while the planner date trails the real date (see wireJumpToToday) -->
-                <button type="button" id="jump-to-today"
-                    class="hidden self-start text-center w-64 rounded-lg hover:bg-white px-4 pt-4 pb-2 hover:text-neutral font-sec bg-main text-white transition-colors">
-                    Jump to today
-                    <span data-jump-label class="block text-sm opacity-80"></span>
-                </button>
-                <a href="./tomorrow.html"
-                    class="self-start text-center w-64 rounded-lg hover:bg-white px-4 pt-4 pb-2 hover:text-neutral font-sec bg-main text-white transition-colors">
-                    Plan tomorrow...
-                </a>
-                <button type="button" data-action="endday" id="endday"
-                    class="self-start text-center w-64 rounded-lg hover:bg-white px-4 pt-4 pb-2 hover:text-neutral font-sec bg-main text-white transition-colors">
-                    End day!
-                </button>
-                <div class="flex items-center gap-3 mt-3">
-                    <div class="text-white text-lg font-sec bg-main pt-3 px-4 rounded-lg flex gap-4">
-                        <span id="smokescount">0</span> <span id="smokescount-plus">+</span>
-                    </div>
-
-                    <button id="download-today" data-action="download" type="button"
-                        class="inline-flex items-center justify-center">
-                        <i class="fa-solid fa-file-arrow-down" style="color:white;"></i>
-                        <span class="sr-only">Download today</span>
-                    </button>
-
-                    <button id="restore" data-action="restore" class="inline-flex items-center justify-center">
-                        <i class="fa-solid fa-file-arrow-up" style="color:white;"></i>
-                        <span class="sr-only">Restore</span>
-                    </button>
-
-                    <button id="set-archive-folder" data-action="set-archive-folder" type="button"
-                        class="inline-flex items-center justify-center" title="Set End Day archive folder">
-                        <i class="fa-solid fa-gear" style="color:white;"></i>
-                        <span class="sr-only">Set archive folder</span>
-                    </button>
-                </div>
-
-            </div>
+    <main class="board">
+      <!-- CARD: Morning -->
+      <section class="card glass" data-checklist data-start="10" data-end="14" data-key="morning">
+        <span class="sun"></span>
+        <div class="card-head">
+          <h3 class="card-title">Morning</h3>
+          <p class="card-time">10:00 - 14:00</p>
+          <button type="button" class="caret" aria-label="Collapse or expand Morning">
+            <i class="fa-solid fa-caret-up collapseCardCaret"></i>
+          </button>
         </div>
-        <div class="relative flex gap-8">
-            <img data-drawer-open-list src="images/drawer.png" alt="Drawer Image" class="max-h-44 hover:cursor-pointer" />
-            <div class="bg-white max-w-fit rounded-full px-3 pt-1 pb-2 text-neutral shadow-inner shadow-inner-xl font-main underline underline-offset-2 absolute top-10 right-[-10px]">
-                <span data-drawer-badge>0</span>
-            </div>
+        <form class="card-form" data-checklist-form>
+          <input type="text" data-checklist-input autocomplete="off" aria-label="Add to Morning" />
+          <button type="submit" class="add">Add</button>
+          <button type="button" data-template-menu class="my-auto flex gap-1" aria-label="Templates">
+            <i class="fa-solid fa-folder-open"></i>
+            <i class="fa-solid fa-caret-down"></i>
+          </button>
+        </form>
+
+        <ul class="card-list" data-checklist-list></ul>
+
+        <hr class="mt-3 mx-auto w-[75%] border-0 border-b border-main/40" />
+        <div class="mt-3" data-smoke>
+          <label class="smoke-toggle" title="Smoke break?">
+            <input type="checkbox" class="sr-only" aria-label="Smoke break?" />
+            <i class="fa-sharp fa-regular fa-joint joint-off" aria-hidden="true"></i>
+            <i class="fa-sharp-duotone fa-regular fa-joint joint-on" aria-hidden="true"></i>
+          </label>
         </div>
 
-    </section>
+        <div class="card-foot">
+          <button type="button" data-template-save>Save template</button>
+        </div>
+        <div class="plant" data-plant="sunflowers" aria-hidden="true"><div class="sway"></div></div>
+      </section>
 
-    <div class="flex justify-between">
-        <!-- LEFT COLUMN ------------------------------------------------------->
-        <section class="py-32 flex flex-col gap-24 basis-1/4">
+      <!-- CARD: Daytime -->
+      <section class="card glass" data-checklist data-start="14" data-end="18" data-key="daytime">
+        <span class="sun"></span>
+        <div class="card-head">
+          <h3 class="card-title">Daytime</h3>
+          <p class="card-time">14:00 - 18:00</p>
+          <button type="button" class="caret" aria-label="Collapse or expand Daytime">
+            <i class="fa-solid fa-caret-up collapseCardCaret"></i>
+          </button>
+        </div>
+        <form class="card-form" data-checklist-form>
+          <input type="text" data-checklist-input autocomplete="off" aria-label="Add to Daytime" />
+          <button type="submit" class="add">Add</button>
+          <button type="button" data-template-menu class="my-auto flex gap-1" aria-label="Templates">
+            <i class="fa-solid fa-folder-open"></i>
+            <i class="fa-solid fa-caret-down"></i>
+          </button>
+        </form>
 
-            <!-- CARD: Morning -->
-            <div class="bg-white p-8 outline-4 outline-[#FFBA3A] rounded-lg relative transition-transform duration-300 ease-out transform-gpu origin-center will-change-transform"
-                data-checklist data-start="10" data-end="14" data-key="morning">
-                <img src="images/am.png" alt="Morning Image"
-                    class="absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2 h-20" />
-                <div class="text-right">
-                    <button type="button">
-                        <i
-                            class="fa-solid fa-caret-up collapseCardCaret text-neutral scale-250 hover:cursor-pointer"></i>
-                    </button>
-                </div>
-                <div class="flex justify-between">
-                    <h3
-                        class="text-4xl font-main font-bold text-main mb-4 tracking-widest underline underline-offset-4">
-                        Morning</h3>
-                    <p class="text-3xl font-bold font-main self-center text-main">10:00 - 14:00</p>
-                </div>
+        <ul class="card-list" data-checklist-list></ul>
 
-                <div class="mt-8">
-                    <form class="flex gap-3 justify-between" data-checklist-form>
-                        <div class="flex flex-col">
-                            <input type="text" data-checklist-input class="text-accents leading-loose font-bold tracking-wide text-xl font-sec
-                            focus:outline-none caret-accents" autocomplete="off" />
-                            <hr class="-mt-3 border-b-3 border-main rounded-lg" />
-                        </div>
-                        <button type="submit" class="shadow-2xl rounded-lg bg-main px-4 py-2 font-medium text-white
-                           hover:bg-neutral transition-colors duration-300">
-                            Add
-                        </button>
-                        <button type="button" data-template-menu class="my-auto flex gap-1">
-                            <i class="fa-solid fa-folder-open" style="color: #1C2317;">
-                            </i>
-                            <i class="fa-solid fa-caret-down" style="color: #1C2317;"></i>
-                        </button>
-                    </form>
-                </div>
+        <hr class="mt-3 mx-auto w-[75%] border-0 border-b border-main/40" />
+        <div class="mt-3" data-smoke>
+          <label class="smoke-toggle" title="Smoke break?">
+            <input type="checkbox" class="sr-only" aria-label="Smoke break?" />
+            <i class="fa-sharp fa-regular fa-joint joint-off" aria-hidden="true"></i>
+            <i class="fa-sharp-duotone fa-regular fa-joint joint-on" aria-hidden="true"></i>
+          </label>
+        </div>
 
-                <ul class="mt-4 rounded-lg bg-white" data-checklist-list></ul>
+        <div class="card-foot">
+          <button type="button" data-template-save>Save template</button>
+        </div>
+        <div class="plant" data-plant="tulips" aria-hidden="true"><div class="sway"></div></div>
+      </section>
 
-                <hr class="mt-4 border-1 w-[75%] mx-auto border-b border-main/40 rounded-full" />
-                <div class="mt-4" data-smoke>
-                    <label class="flex items-center gap-3 cursor-pointer select-none">
-                        <input type="checkbox" class="sr-only" />
-                        <span data-role="box" class="inline-flex items-center justify-center size-6 rounded-full bg-white
-                        border-2 border-main transition-colors">
-                            <svg data-role="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"
-                                stroke-linecap="round" stroke-linejoin="round"
-                                class="size-4 text-main opacity-0 pointer-events-none" aria-hidden="true">
-                                <path d="M5 12l5 5L19 7" />
-                            </svg>
-                        </span>
-                        <span data-role="label" class="flex-1 text-accents font-bold tracking-wide text-xl font-sec
-                         decoration-main decoration-2 mt-3">
-                            Smoke break?
-                        </span>
-                    </label>
-                </div>
-                <div class="mt-3 hover:cursor-pointer text-right">
-                    <button type="button" data-template-save
-                        class="text-neutral font-sec underline underline-offset-2 decoration-accents ">Save
-                        template</button>
-                </div>
+      <!-- CARD: Evening -->
+      <section class="card glass" data-checklist data-start="18" data-end="22" data-key="evening">
+        <span class="sun"></span>
+        <div class="card-head">
+          <h3 class="card-title">Evening</h3>
+          <p class="card-time">18:00 - 22:00</p>
+          <button type="button" class="caret" aria-label="Collapse or expand Evening">
+            <i class="fa-solid fa-caret-up collapseCardCaret"></i>
+          </button>
+        </div>
+        <form class="card-form" data-checklist-form>
+          <input type="text" data-checklist-input autocomplete="off" aria-label="Add to Evening" />
+          <button type="submit" class="add">Add</button>
+          <button type="button" data-template-menu class="my-auto flex gap-1" aria-label="Templates">
+            <i class="fa-solid fa-folder-open"></i>
+            <i class="fa-solid fa-caret-down"></i>
+          </button>
+        </form>
+
+        <ul class="card-list" data-checklist-list></ul>
+
+        <hr class="mt-3 mx-auto w-[75%] border-0 border-b border-main/40" />
+        <div class="mt-3" data-smoke>
+          <label class="smoke-toggle" title="Smoke break?">
+            <input type="checkbox" class="sr-only" aria-label="Smoke break?" />
+            <i class="fa-sharp fa-regular fa-joint joint-off" aria-hidden="true"></i>
+            <i class="fa-sharp-duotone fa-regular fa-joint joint-on" aria-hidden="true"></i>
+          </label>
+        </div>
+
+        <div class="card-foot">
+          <button type="button" data-template-save>Save template</button>
+        </div>
+        <div class="plant" data-plant="lavender" aria-hidden="true"><div class="sway"></div></div>
+      </section>
+
+      <section class="card glass" data-checklist data-key="work">
+        <div class="card-head">
+          <h3 class="card-title">Work</h3>
+          <button data-clear-checked type="button" class="hidden" aria-label="Clear checked (Work)">Clear checked</button>
+          <button type="button" class="caret push" aria-label="Collapse or expand Work">
+            <i class="fa-solid fa-caret-up collapseCardCaret"></i>
+          </button>
+        </div>
+        <form class="card-form" data-checklist-form>
+          <input type="text" data-checklist-input autocomplete="off" aria-label="Add to Work" />
+          <button type="submit" class="add">Add</button>
+        </form>
+
+        <ul class="card-list" data-checklist-list></ul>
+        <div class="plant" data-plant="roses" aria-hidden="true"><div class="sway"></div></div>
+      </section>
+
+      <section class="card glass" data-checklist data-key="home">
+        <div class="card-head">
+          <h3 class="card-title">Home</h3>
+          <button data-clear-checked type="button" class="hidden" aria-label="Clear checked (Home)">Clear checked</button>
+          <button type="button" class="caret push" aria-label="Collapse or expand Home">
+            <i class="fa-solid fa-caret-up collapseCardCaret"></i>
+          </button>
+        </div>
+        <form class="card-form" data-checklist-form>
+          <input type="text" data-checklist-input autocomplete="off" aria-label="Add to Home" />
+          <button type="submit" class="add">Add</button>
+        </form>
+
+        <ul class="card-list" data-checklist-list></ul>
+        <div class="plant" data-plant="hydrangea" aria-hidden="true"><div class="sway"></div></div>
+      </section>
+
+      <section class="card glass" data-checklist data-key="shopping">
+        <div class="card-head">
+          <h3 class="card-title">Groceries</h3>
+          <button data-clear-checked type="button" class="hidden" aria-label="Clear checked (Groceries)">Clear checked</button>
+          <button type="button" class="caret push" aria-label="Collapse or expand Groceries">
+            <i class="fa-solid fa-caret-up collapseCardCaret"></i>
+          </button>
+        </div>
+        <form class="card-form" data-checklist-form>
+          <input type="text" data-checklist-input autocomplete="off" aria-label="Add to Groceries" />
+          <button type="submit" class="add">Add</button>
+        </form>
+
+        <ul class="card-list" data-checklist-list></ul>
+        <div class="plant" data-plant="plain" aria-hidden="true"><div class="sway"></div></div>
+      </section>
+
+
+      <aside class="corner">
+        <div class="stack">
+        <div class="countdown glass">
+          <div data-countdown>
+            <!-- view mode -->
+            <div data-countdown-view class="hidden">
+              <h3 data-countdown-title></h3>
+              <button type="button" data-countdown-reset aria-label="Reset countdown">
+                <i class="fa-solid fa-rotate"></i>
+              </button>
+              <span data-countdown-display>—</span>
             </div>
 
-            <!-- CARD: Daytime -->
-            <div class="bg-white p-8 outline-4 outline-[#FF851B] rounded-lg relative transition-transform duration-300 ease-out transform-gpu origin-center will-change-transform"
-                data-checklist data-start="14" data-end="18" data-key="daytime">
-                <img src="images/mid.png" alt="Day Image"
-                    class="absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2 h-24" />
-                <div class="text-right">
-                    <button type="button">
-                        <i
-                            class="fa-solid fa-caret-up collapseCardCaret text-neutral scale-250 hover:cursor-pointer"></i>
-                    </button>
-                </div>
-                <div class="flex justify-between">
-                    <h3
-                        class="text-4xl font-main font-bold text-main mb-4 tracking-widest underline underline-offset-4">
-                        Daytime</h3>
-                    <p class="text-3xl font-bold font-main self-center text-main">14:00 - 18:00</p>
-                </div>
-
-                <div class="mt-8">
-                    <form class="flex gap-3 justify-between" data-checklist-form>
-                        <div class="flex flex-col">
-                            <input type="text" data-checklist-input class="text-accents leading-loose font-bold tracking-wide text-xl font-sec
-                            focus:outline-none caret-accents" autocomplete="off" />
-                            <hr class="-mt-3 border-b-3 border-main rounded-lg" />
-                        </div>
-                        <button type="submit" class="shadow-2xl rounded-lg bg-main px-4 py-2 font-medium text-white
-                           hover:bg-neutral transition-colors duration-300">
-                            Add
-                        </button>
-                        <button type="button" data-template-menu class="my-auto flex gap-1">
-                            <i class="fa-solid fa-folder-open" style="color: #1C2317;">
-                            </i>
-                            <i class="fa-solid fa-caret-down" style="color: #1C2317;"></i>
-                        </button>
-                    </form>
-                </div>
-
-                <ul class="mt-4 rounded-lg bg-white" data-checklist-list></ul>
-                <hr class="mt-4 border-1 w-[75%] mx-auto border-b border-main/40 rounded-full" />
-                <div class="mt-4" data-smoke>
-                    <!-- same smoke block as above -->
-                    <label class="flex items-center gap-3 cursor-pointer select-none">
-                        <input type="checkbox" class="sr-only" />
-                        <span data-role="box" class="inline-flex items-center justify-center size-6 rounded-full bg-white
-     border-2 border-main transition-colors">
-                            <svg data-role="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"
-                                stroke-linecap="round" stroke-linejoin="round"
-                                class="size-4 text-main opacity-0 pointer-events-none" aria-hidden="true">
-                                <path d="M5 12l5 5L19 7" />
-                            </svg>
-                        </span>
-                        <span data-role="label" class="flex-1 text-accents font-bold tracking-wide text-xl font-sec
-     decoration-main decoration-2 mt-3">
-                            Smoke break?
-                        </span>
-                    </label>
-
-                </div>
-                <div class="mt-3 hover:cursor-pointer text-right">
-                    <button type="button" data-template-save
-                        class="text-neutral font-sec underline underline-offset-2 decoration-accents ">Save
-                        template</button>
-                </div>
+            <!-- form mode -->
+            <div data-countdown-form>
+              <div class="relative">
+                <input id="cd-when" data-countdown-when type="datetime-local" aria-label="Countdown date and time" />
+                <button type="button" data-open-picker class="absolute right-1 top-1/2 -translate-y-1/2" aria-label="Open date picker">
+                  <i class="fa-regular fa-calendar"></i>
+                </button>
+              </div>
+              <div class="flex items-end gap-3">
+                <input id="cd-label" data-countdown-label type="text" aria-label="Countdown label" placeholder="Vacation, launch, etc." />
+                <button type="button" data-countdown-start>Set</button>
+              </div>
             </div>
+          </div>
+        </div>
 
-            <!-- CARD: Evening -->
-            <div class="bg-white p-8 outline-4 outline-[#265171] rounded-lg relative transition-transform duration-300 ease-out transform-gpu origin-center will-change-transform"
-                data-checklist data-start="18" data-end="22" data-key="evening">
-                <img src="images/pm.png" alt="Evening Image"
-                    class="absolute top-0 left-5 -translate-x-1/2 -translate-y-1/2 h-20" />
-                <div class="text-right">
-                    <button type="button">
-                        <i
-                            class="fa-solid fa-caret-up collapseCardCaret text-neutral scale-250 hover:cursor-pointer"></i>
-                    </button>
-                </div>
-                <div class="flex justify-between">
-                    <h3
-                        class="text-4xl font-main font-bold text-main mb-4 tracking-widest underline underline-offset-4">
-                        Evening</h3>
-                    <p class="text-3xl font-bold font-main self-center text-main">18:00 - 22:00</p>
-                </div>
+          <div class="dock">
+          <div class="smoke glass">
+            <i class="fa-sharp fa-regular fa-joint joint" aria-hidden="true"></i>
+            <span id="smokescount">0</span>
+            <button type="button" id="smokescount-plus" aria-label="One more smoke">+</button>
+          </div>
+            <button type="button" data-planner-open class="dock-btn glass" title="Planner to-dos" aria-label="Open Planner to-dos">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M8.5 13l2.5 2.5L16 10.5"/></svg>
+            </button>
+          <button type="button" class="dock-btn glass" data-drawer-open-list title="Drawer" aria-label="Open the drawer">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 12h18M10 15.5h4"/></svg><span class="badge" data-drawer-badge>0</span>
+          </button>
+          </div>
+        </div>
 
-                <div class="mt-8">
-                    <form class="flex gap-3 justify-between" data-checklist-form>
-                        <div class="flex flex-col">
-                            <input type="text" data-checklist-input class="text-accents leading-loose font-bold tracking-wide text-xl font-sec
-                            focus:outline-none caret-accents" autocomplete="off" />
-                            <hr class="-mt-3 border-b-3 border-main rounded-lg" />
-                        </div>
-                        <button type="submit" class="shadow-2xl rounded-lg bg-main px-4 py-2 font-medium text-white
-                           hover:bg-neutral transition-colors duration-300">
-                            Add
-                        </button>
-                        <button type="button" data-template-menu class="my-auto flex gap-1">
-                            <i class="fa-solid fa-folder-open" style="color: #1C2317;">
-                            </i>
-                            <i class="fa-solid fa-caret-down" style="color: #1C2317;"></i>
-                        </button>
-                    </form>
-                </div>
+        <!-- The fridge opens the Menu; the sticky notes on its door open Notes. Both take a dragged item. -->
+        <div class="fridge">
+          <div class="frame">
+            <button type="button" class="door" data-popup-open="food" data-drop-card="food" title="Menu" aria-label="Open the Menu">
+              <img src="images/fridge.png" alt="" draggable="false" />
+            </button>
+            <button type="button" class="notes" data-popup-open="notes" data-drop-card="notes" title="Notes" aria-label="Open Notes">
+              <img src="images/sticky_notes.png" alt="" draggable="false" />
+            </button>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
 
-                <ul class="mt-4 rounded-lg bg-white" data-checklist-list></ul>
-                <hr class="mt-4 border-1 w-[75%] mx-auto border-b border-main/40 rounded-full" />
-                <div class="mt-4" data-smoke>
-                    <!-- same smoke block -->
-                    <label class="flex items-center gap-3 cursor-pointer select-none">
-                        <input type="checkbox" class="sr-only" />
-                        <span data-role="box" class="inline-flex items-center justify-center size-6 rounded-full bg-white
-     border-2 border-main transition-colors">
-                            <svg data-role="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"
-                                stroke-linecap="round" stroke-linejoin="round"
-                                class="size-4 text-main opacity-0 pointer-events-none" aria-hidden="true">
-                                <path d="M5 12l5 5L19 7" />
-                            </svg>
-                        </span>
-                        <span data-role="label" class="flex-1 text-accents font-bold tracking-wide text-xl font-sec
-     decoration-main decoration-2 mt-3">
-                            Smoke break?
-                        </span>
-                    </label>
-
-                </div>
-                <div class="mt-3 hover:cursor-pointer text-right">
-                    <button type="button" data-template-save
-                        class="text-neutral font-sec underline underline-offset-2 decoration-accents ">Save
-                        template</button>
-                </div>
-            </div>
-        </section>
-
-        <!-- RIGHT COLUMN (Work) ---------------------------------------------->
-        <section class="py-32 flex-col">
-            <div class="flex">
-                <!-- More plants are added below this one as the column grows (plants.js) -->
-                <div data-plants class="relative shrink-0">
-                    <img src="images/hanging.png" alt="Hanging Image" class="h-[700px] mt-8" />
-                </div>
-                <div class="flex gap-20">
-                    <div class="w-[50%]">
-                        <div class="bg-white p-8 outline-4 outline-accents rounded-lg relative" data-checklist
-                            data-key="work">
-                            <img src="images/work.png" alt="Work Image"
-                                class="absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2 h-24" />
-                            <div class="flex justify-between">
-                                <h3
-                                    class="text-4xl font-main font-bold text-main underline underline-offset-4 mb-4 mt-5 tracking-widest">
-                                    Work</h3>
-                                <div class="mb-12">
-                                    <button type="button">
-                                        <i
-                                            class="fa-solid fa-caret-up collapseCardCaret text-neutral scale-250 hover:cursor-pointer"></i>
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="mt-3">
-                                <button
-                                    class="text-white text-sm font-sec bg-maind rounded-full pt-3 px-4 shadow-2xl outline-gray-700/80 hover:cursor-pointer"
-                                    data-clear-checked type="button" aria-label="Clear checked (Work)">
-                                    Clear checked
-                                </button>
-                            </div>
-                            <div class="mt-8">
-                                <form class="flex justify-between" data-checklist-form>
-                                    <div class="flex flex-col">
-                                        <input type="text" data-checklist-input class="text-accents leading-loose font-bold tracking-wide text-xl font-sec
-                                            focus:outline-none caret-accents" autocomplete="off" />
-                                        <hr class="-mt-3 border-b-3 border-main rounded-lg" />
-                                    </div>
-                                    <button type="submit" class="shadow-2xl rounded-lg bg-main px-4 py-2 font-medium text-white
-                                           hover:bg-neutral transition-colors duration-300">
-                                        Add
-                                    </button>
-                                </form>
-                            </div>
-
-                            <ul class="mt-4 rounded-lg bg-white" data-checklist-list></ul>
-                        </div>
-                        <div class="bg-white mt-24 p-8 outline-4 outline-accents rounded-lg relative" data-checklist
-                            data-key="home">
-                            <img src="images/house.png" alt="House Image"
-                                class="absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2 h-24" />
-                            <div class="flex justify-between">
-                                <h3
-                                    class="text-4xl font-main font-bold text-main underline underline-offset-4 mb-4 mt-5 tracking-widest">
-                                    Home</h3>
-                                <div class="mb-12">
-                                    <button type="button">
-                                        <i
-                                            class="fa-solid fa-caret-up collapseCardCaret text-neutral scale-250 hover:cursor-pointer"></i>
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="mt-3">
-                                <button
-                                    class="text-white text-sm font-sec bg-maind rounded-full pt-3 px-4 shadow-2xl outline-gray-700/80 hover:cursor-pointer"
-                                    data-clear-checked type="button" aria-label="Clear checked (House)">
-                                    Clear checked
-                                </button>
-                            </div>
-                            <div class="mt-8">
-                                <form class="flex justify-between" data-checklist-form>
-                                    <div class="flex flex-col">
-                                        <input type="text" data-checklist-input class="text-accents leading-loose font-bold tracking-wide text-xl font-sec
-                                            focus:outline-none caret-accents" autocomplete="off" />
-                                        <hr class="-mt-3 border-b-3 border-main rounded-lg" />
-                                    </div>
-                                    <button type="submit" class="shadow-2xl rounded-lg bg-main px-4 py-2 font-medium text-white
-                                           hover:bg-neutral transition-colors duration-300">
-                                        Add
-                                    </button>
-                                </form>
-                            </div>
-
-                            <ul class="mt-4 rounded-lg bg-white" data-checklist-list></ul>
-                        </div>
-                        <div class="bg-white mt-24 p-8 outline-4 outline-accents rounded-lg relative" data-bullets
-                            data-key="food">
-                            <img src="images/food.png" alt="Food Image"
-                                class="absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2 h-24" />
-                            <div class="flex justify-between">
-                                <h3
-                                    class="text-4xl font-main font-bold text-main underline underline-offset-4 mb-4 mt-5 tracking-widest">
-                                    Menu</h3>
-                                <div class="mb-12">
-                                    <button type="button">
-                                        <i
-                                            class="fa-solid fa-caret-up collapseCardCaret text-neutral scale-250 hover:cursor-pointer"></i>
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="mt-8">
-                                <form class="flex justify-between" data-bullets-form>
-                                    <div class="flex flex-col">
-                                        <input type="text" data-bullets-input class="text-accents leading-loose font-bold tracking-wide text-xl font-sec
-                      focus:outline-none caret-accents" autocomplete="off" />
-                                        <hr class="-mt-3 border-b-3 border-main rounded-lg" />
-                                    </div>
-                                    <button type="submit" class="shadow-2xl rounded-lg bg-main px-4 py-2 font-medium text-white
-                     hover:bg-neutral transition-colors duration-300">
-                                        Add
-                                    </button>
-                                </form>
-                            </div>
-
-                            <!-- list-disc gives bullets; marker:text-main colors the bullets -->
-                            <ul class="mt-4 rounded-lg bg-white list-disc marker:text-main pl-6" data-bullets-list>
-                            </ul>
-                        </div>
-
-                    </div>
-                    <div class="w-[50%]">
-                        <div class="bg-white p-8 outline-4 outline-accents rounded-lg relative" data-bullets
-                            data-key="notes">
-                            <img src="images/notes.png" alt="House Image"
-                                class="absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2" />
-                            <div class="flex justify-between">
-                                <h3
-                                    class="text-4xl font-main font-bold text-main underline underline-offset-4 mb-4 mt-5 tracking-widest">
-                                    Notes</h3>
-                                <div class="mb-12">
-                                    <button type="button">
-                                        <i
-                                            class="fa-solid fa-caret-up collapseCardCaret text-neutral scale-250 hover:cursor-pointer"></i>
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="mt-8">
-                                <form class="flex gap-3 justify-between" data-bullets-form>
-                                    <div class="flex flex-col">
-                                        <input type="text" data-bullets-input class="text-accents leading-loose font-bold tracking-wide text-xl font-sec
-                         focus:outline-none caret-accents" autocomplete="off" />
-                                        <hr class="-mt-3 border-b-3 border-main rounded-lg" />
-                                    </div>
-                                    <button type="submit" class="shadow-2xl rounded-lg bg-main px-4 py-2 font-medium text-white
-                                           hover:bg-neutral transition-colors duration-300">
-                                        Add
-                                    </button>
-                                </form>
-                            </div>
-
-                            <!-- list-disc gives bullets; marker:text-main colors the bullets -->
-                            <ul class="mt-4 rounded-lg bg-white list-disc marker:text-main pl-6" data-bullets-list>
-                            </ul>
-                        </div>
-                        <div class="bg-white mt-24 p-8 outline-4 outline-accents rounded-lg relative" data-checklist
-                            data-key="shopping">
-                            <img src="images/cart.png" alt="Food Image"
-                                class="absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2 h-24" />
-                            <div class="flex justify-between">
-                                <h3
-                                    class="text-4xl font-main font-bold text-main underline underline-offset-4 mb-4 mt-5 tracking-widest">
-                                    Groceries</h3>
-                                <div class="mb-12">
-                                    <button type="button">
-                                        <i
-                                            class="fa-solid fa-caret-up collapseCardCaret text-neutral scale-250 hover:cursor-pointer"></i>
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="mt-3">
-                                <button
-                                    class="text-white text-sm font-sec bg-maind rounded-full pt-3 px-4 shadow-2xl outline-gray-700/80 hover:cursor-pointer"
-                                    data-clear-checked type="button" aria-label="Clear checked (Shopping)">
-                                    Clear checked
-                                </button>
-                            </div>
-                            <div class="mt-8">
-                                <form class="flex justify-between" data-checklist-form>
-                                    <div class="flex flex-col">
-                                        <input type="text" data-checklist-input class="text-accents leading-loose font-bold tracking-wide text-xl font-sec
-                                        focus:outline-none caret-accents" autocomplete="off" />
-                                        <hr class="-mt-3 border-b-3 border-main rounded-lg" />
-                                    </div>
-                                    <button type="submit" class="shadow-2xl rounded-lg bg-main px-4 py-2 font-medium text-white
-                                   hover:bg-neutral transition-colors duration-300">
-                                        Add
-                                    </button>
-                                </form>
-                            </div>
-
-                            <ul class="mt-4 rounded-lg bg-white" data-checklist-list></ul>
-
-                        </div>
-                        <div class="bg-white mt-24 p-8 outline-4 outline-accents rounded-lg relative" data-checklist
-                            data-key="beb">
-                            <div class="flex justify-between">
-                                <h3
-                                    class="text-4xl font-main font-bold text-main underline underline-offset-4 mb-4 mt-5 tracking-widest">
-                                    Beb <span class="text-xl">can you please...</span></h3>
-                                <div class="mb-12">
-                                    <button type="button">
-                                        <i
-                                            class="fa-solid fa-caret-up collapseCardCaret text-neutral scale-250 hover:cursor-pointer"></i>
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="mt-3">
-                                <button
-                                    class="text-white text-sm font-sec bg-maind rounded-full pt-3 px-4 shadow-2xl outline-gray-700/80 hover:cursor-pointer"
-                                    data-clear-checked type="button" aria-label="Clear checked (Beb)">
-                                    Clear checked
-                                </button>
-                            </div>
-                            <div class="mt-8">
-                                <form class="flex justify-between" data-checklist-form>
-                                    <div class="flex flex-col">
-                                        <input type="text" data-checklist-input class="text-accents leading-loose font-bold tracking-wide text-xl font-sec
-                                        focus:outline-none caret-accents" autocomplete="off" />
-                                        <hr class="-mt-3 border-b-3 border-main rounded-lg" />
-                                    </div>
-                                    <button type="submit" class="shadow-2xl rounded-lg bg-main px-4 py-2 font-medium text-white
-                                   hover:bg-neutral transition-colors duration-300">
-                                        Add
-                                    </button>
-                                </form>
-                            </div>
-
-                            <ul class="mt-4 rounded-lg bg-white" data-checklist-list></ul>
-
-                        </div>
-                        <div class="bg-white mt-24 p-8 outline-4 outline-accents rounded-lg relative" data-checklist
-                            data-key="beba">
-                            <div class="flex justify-between">
-                                <h3
-                                    class="text-4xl font-main font-bold text-main underline underline-offset-4 mb-4 mt-5 tracking-widest">
-                                    Beba <span class="text-xl">can you please...</span></h3>
-                                <div class="mb-12">
-                                    <button type="button">
-                                        <i
-                                            class="fa-solid fa-caret-up collapseCardCaret text-neutral scale-250 hover:cursor-pointer"></i>
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="mt-3">
-                                <button
-                                    class="text-white text-sm font-sec bg-maind rounded-full pt-3 px-4 shadow-2xl outline-gray-700/80 hover:cursor-pointer"
-                                    data-clear-checked type="button" aria-label="Clear checked (Beba)">
-                                    Clear checked
-                                </button>
-                            </div>
-                            <div class="mt-8">
-                                <form class="flex justify-between" data-checklist-form>
-                                    <div class="flex flex-col">
-                                        <input type="text" data-checklist-input class="text-accents leading-loose font-bold tracking-wide text-xl font-sec
-                                        focus:outline-none caret-accents" autocomplete="off" />
-                                        <hr class="-mt-3 border-b-3 border-main rounded-lg" />
-                                    </div>
-                                    <button type="submit" class="shadow-2xl rounded-lg bg-main px-4 py-2 font-medium text-white
-                                   hover:bg-neutral transition-colors duration-300">
-                                        Add
-                                    </button>
-                                </form>
-                            </div>
-
-                            <ul class="mt-4 rounded-lg bg-white" data-checklist-list></ul>
-
-                        </div>
-                        <img src="images/bush.png" alt="Bush Image" class="mt-4" />
-                    </div>
-                </div>
-            </div>
-
-
-        </section>
-
+  <!-- Settings: backups and archive folder -->
+  <div class="gear-wrap">
+    <div class="gear-menu glass hidden" data-gear-menu>
+        <!-- Only shown while the planner date trails the real date (see wireJumpToToday); the gear shows a dot then -->
+        <button id="jump-to-today" type="button" class="hidden">
+          <i class="fa-solid fa-forward-fast"></i><span>Jump to today<small data-jump-label></small></span>
+        </button>
+        <button id="download-today" data-action="download" type="button">
+          <i class="fa-solid fa-file-arrow-down"></i><span>Download today</span>
+        </button>
+        <button id="restore" data-action="restore" type="button">
+          <i class="fa-solid fa-file-arrow-up"></i><span>Restore from file</span>
+        </button>
+        <button id="set-archive-folder" data-action="set-archive-folder" type="button" title="Set End Day archive folder">
+          <i class="fa-solid fa-folder"></i><span>Set archive folder</span>
+        </button>
     </div>
-
-    <!-- Planner popup: to-dos about the planner app itself, kept out of the workspace until wanted -->
-    <button type="button" data-planner-open title="Planner to-dos" aria-label="Open Planner to-dos"
-        class="fixed bottom-3 left-3 z-40 flex items-center justify-center w-11 h-11 rounded-full bg-main text-white shadow-xl hover:cursor-pointer">
-        <i class="fa-solid fa-calendar-check text-xl" aria-hidden="true"></i>
+    <button type="button" class="gear glass" data-gear aria-expanded="false" aria-label="Settings and backups" title="Settings and backups">
+      <i class="fa-solid fa-gear" aria-hidden="true"></i>
     </button>
-    <div data-planner-overlay role="dialog" aria-modal="true" aria-label="Planner to-dos"
-        class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-6">
-        <div class="bg-neutral w-full max-w-xl max-h-[85vh] overflow-y-auto rounded-xl p-8 relative">
-            <button type="button" data-planner-close class="absolute top-4 right-4 text-white text-2xl leading-none"
-                aria-label="Close Planner">&times;</button>
+  </div>
 
-            <div class="bg-white p-8 outline-4 outline-accents rounded-lg relative" data-checklist
-                data-key="planner" data-no-collapse>
-                <div class="flex items-center gap-4">
-                    <i class="fa-solid fa-calendar-check text-4xl text-main mt-1" aria-hidden="true"></i>
-                    <h3
-                        class="text-4xl font-main font-bold text-main underline underline-offset-4 mb-4 mt-5 tracking-widest">
-                        Planner</h3>
-                </div>
-                <div class="mt-3">
-                    <button
-                        class="text-white text-sm font-sec bg-maind rounded-full pt-3 px-4 shadow-2xl outline-gray-700/80 hover:cursor-pointer"
-                        data-clear-checked type="button" aria-label="Clear checked (Planner)">
-                        Clear checked
-                    </button>
-                </div>
-                <div class="mt-8">
-                    <form class="flex justify-between" data-checklist-form>
-                        <div class="flex flex-col">
-                            <input type="text" data-checklist-input class="text-accents leading-loose font-bold tracking-wide text-xl font-sec
-                                focus:outline-none caret-accents" autocomplete="off" />
-                            <hr class="-mt-3 border-b-3 border-main rounded-lg" />
-                        </div>
-                        <button type="submit" class="shadow-2xl rounded-lg bg-main px-4 py-2 font-medium text-white
-                               hover:bg-neutral transition-colors duration-300">
-                            Add
-                        </button>
-                    </form>
-                </div>
-
-                <ul class="mt-4 rounded-lg bg-white" data-checklist-list></ul>
-            </div>
+  <!-- Beb and Beba: their full lists (the garland shows the open items as lights) -->
+  <div data-popup="people" role="dialog" aria-modal="true" aria-label="Beb and Beba" class="popup hidden">
+    <div class="sheet wide">
+      <button type="button" data-popup-close class="sheet-x" aria-label="Close">&times;</button>
+      <div class="pair">
+      <section class="card" data-checklist data-key="beb">
+        <div class="card-head">
+          <h3 class="card-title">Beb <span>can you please...</span></h3>
+          <button data-clear-checked type="button" class="hidden" aria-label="Clear checked (Beb)">Clear checked</button>
+          <button type="button" class="caret push" aria-label="Collapse or expand Beb">
+            <i class="fa-solid fa-caret-up collapseCardCaret"></i>
+          </button>
         </div>
-    </div>
+        <form class="card-form" data-checklist-form>
+          <input type="text" data-checklist-input autocomplete="off" aria-label="Add to Beb" />
+          <button type="submit" class="add">Add</button>
+        </form>
 
-    <!-- Drawer overlay: stash items now, land them on a target date -->
-    <div data-drawer-overlay class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-6">
-        <div class="bg-neutral w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-xl p-8 relative">
-            <button type="button" data-drawer-close class="absolute top-4 right-4 text-white text-2xl leading-none"
-                aria-label="Close drawer">&times;</button>
+        <ul class="card-list" data-checklist-list></ul>
+      </section>
 
-            <div class="bg-white rounded-xl px-5 py-4">
-                <h1 class="text-4xl text-main font-main pb-6">Stash in drawer...</h1>
-                <form data-drawer-form class="flex flex-col gap-4">
-                    <input type="text" data-drawer-text placeholder="Take meds @am; buy a gift @shopping #ideas..."
-                        class="leading-loose text-xl w-full border-b border-neutral px-3 py-2 focus:outline-none text-main font-sec font-extrabold" />
-
-                    <div class="flex items-center gap-3">
-                        <div class="relative">
-                            <input type="date" data-drawer-date
-                                class="px-3 py-2 pr-10 text-neutral font-sec focus:outline-none border-b border-neutral" />
-                            <button type="button" data-open-picker class="absolute right-2 top-1/2 -translate-y-1/2"
-                                aria-label="Open date picker">
-                                <i class="fa-regular fa-calendar text-neutral"></i>
-                            </button>
-                        </div>
-
-                        <label class="flex items-center gap-2 text-neutral font-sec">
-                            <input type="checkbox" data-drawer-repeat-toggle />
-                            Repeat?
-                        </label>
-                        <select data-drawer-repeat-select
-                            class="hidden border border-neutral rounded-lg px-2 py-1 text-neutral font-sec">
-                            <option value="daily">Daily</option>
-                            <option value="weekly">Weekly</option>
-                            <option value="monthly">Monthly</option>
-                            <option value="yearly">Yearly</option>
-                        </select>
-                    </div>
-
-                    <div data-drawer-error class="hidden text-red-600 font-sec text-sm"></div>
-
-                    <button type="submit"
-                        class="self-start rounded-lg bg-main px-4 py-2 font-medium text-white hover:bg-neutral transition-colors duration-300 font-sec">
-                        Stash it
-                    </button>
-                </form>
-            </div>
-
-            <div class="bg-white rounded-xl px-5 py-4 mt-8">
-                <h1 class="text-4xl text-main font-main pb-6">Your drawer</h1>
-                <ul data-drawer-list class="flex flex-col gap-4"></ul>
-            </div>
+      <section class="card" data-checklist data-key="beba">
+        <div class="card-head">
+          <h3 class="card-title">Beba <span>can you please...</span></h3>
+          <button data-clear-checked type="button" class="hidden" aria-label="Clear checked (Beba)">Clear checked</button>
+          <button type="button" class="caret push" aria-label="Collapse or expand Beba">
+            <i class="fa-solid fa-caret-up collapseCardCaret"></i>
+          </button>
         </div>
-    </div>
+        <form class="card-form" data-checklist-form>
+          <input type="text" data-checklist-input autocomplete="off" aria-label="Add to Beba" />
+          <button type="submit" class="add">Add</button>
+        </form>
 
-    <script type="module" src="/src/pages/today.js"></script>
+        <ul class="card-list" data-checklist-list></ul>
+      </section>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Menu (the fridge) -->
+  <div data-popup="food" role="dialog" aria-modal="true" aria-label="Menu" class="popup hidden">
+    <div class="sheet">
+      <button type="button" data-popup-close class="sheet-x" aria-label="Close">&times;</button>
+      <section class="card" data-bullets data-key="food">
+        <div class="card-head">
+          <h3 class="card-title">Menu</h3>
+          <button type="button" class="caret push" aria-label="Collapse or expand Menu">
+            <i class="fa-solid fa-caret-up collapseCardCaret"></i>
+          </button>
+        </div>
+        <form class="card-form" data-bullets-form>
+          <input type="text" data-bullets-input autocomplete="off" aria-label="Add to Menu" />
+          <button type="submit" class="add">Add</button>
+        </form>
+
+        <!-- list-disc gives bullets; marker:text-main colors the bullets -->
+        <ul class="card-list list-disc marker:text-main pl-6" data-bullets-list></ul>
+      </section>
+
+    </div>
+  </div>
+
+  <!-- Notes (the sticky notes on the fridge door) -->
+  <div data-popup="notes" role="dialog" aria-modal="true" aria-label="Notes" class="popup hidden">
+    <div class="sheet">
+      <button type="button" data-popup-close class="sheet-x" aria-label="Close">&times;</button>
+      <section class="card" data-bullets data-key="notes">
+        <div class="card-head">
+          <h3 class="card-title">Notes</h3>
+          <button type="button" class="caret push" aria-label="Collapse or expand Notes">
+            <i class="fa-solid fa-caret-up collapseCardCaret"></i>
+          </button>
+        </div>
+        <form class="card-form" data-bullets-form>
+          <input type="text" data-bullets-input autocomplete="off" aria-label="Add to Notes" />
+          <button type="submit" class="add">Add</button>
+        </form>
+
+        <!-- list-disc gives bullets; marker:text-main colors the bullets -->
+        <ul class="card-list list-disc marker:text-main pl-6" data-bullets-list></ul>
+      </section>
+
+    </div>
+  </div>
+
+  <!-- Planner popup: to-dos about the planner app itself, kept out of the workspace until wanted -->
+  <div data-planner-overlay role="dialog" aria-modal="true" aria-label="Planner to-dos" class="popup hidden">
+    <div class="sheet">
+      <button type="button" data-planner-close class="sheet-x" aria-label="Close Planner">&times;</button>
+      <section class="card" data-checklist data-key="planner" data-no-collapse>
+        <div class="card-head">
+          <i class="fa-solid fa-calendar-check text-3xl" style="color:var(--title)" aria-hidden="true"></i>
+          <h3 class="card-title">Planner</h3>
+          <button data-clear-checked type="button" class="hidden" aria-label="Clear checked (Planner)">Clear checked</button>
+        </div>
+        <form class="card-form" data-checklist-form>
+          <input type="text" data-checklist-input autocomplete="off" aria-label="Add to Planner" />
+          <button type="submit" class="add">Add</button>
+        </form>
+
+        <ul class="card-list" data-checklist-list></ul>
+      </section>
+    </div>
+  </div>
+
+  <!-- Drawer overlay: stash items now, land them on a target date -->
+  <div data-drawer-overlay class="popup hidden">
+    <div class="sheet" style="width:min(44rem,100%)">
+      <button type="button" data-drawer-close class="sheet-x" aria-label="Close drawer">&times;</button>
+
+      <div class="panel">
+        <h2>Stash in drawer...</h2>
+        <form data-drawer-form class="flex flex-col gap-4">
+          <input type="text" data-drawer-text placeholder="Take meds @am; buy a gift @shopping #ideas..." class="field" />
+
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="relative">
+              <input type="date" data-drawer-date class="field small pr-8" />
+              <button type="button" data-open-picker class="absolute right-1 top-1/2 -translate-y-1/2" aria-label="Open date picker">
+                <i class="fa-regular fa-calendar"></i>
+              </button>
+            </div>
+
+            <label class="flex items-center gap-2">
+              <input type="checkbox" data-drawer-repeat-toggle />
+              Repeat?
+            </label>
+            <select data-drawer-repeat-select class="hidden field small">
+              <option value="daily">Daily</option>
+              <option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option>
+              <option value="yearly">Yearly</option>
+            </select>
+          </div>
+
+          <div data-drawer-error class="hidden err"></div>
+
+          <button type="submit" class="btn self-start">Stash it</button>
+        </form>
+      </div>
+
+      <div class="panel">
+        <h2>Your drawer</h2>
+        <ul data-drawer-list class="flex flex-col gap-4"></ul>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/pages/today.js"></script>
 </body>
 
 </html>
