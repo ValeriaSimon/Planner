@@ -115,7 +115,7 @@ function updateGreeting() {
   const DAYTIME_END = getCardBoundary("daytime", "end") ?? 18;
   let text;
   if (hr >= MORNING_START && hr < MORNING_END) text = "Good morning!";
-  else if (hr >= MORNING_END && hr < DAYTIME_END) text = "Hi!";
+  else if (hr >= MORNING_END && hr < DAYTIME_END) text = "Good afternoon!";
   else text = "Good evening!";
   h1.textContent = text;
 }

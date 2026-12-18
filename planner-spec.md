@@ -52,7 +52,7 @@ Export format includes `{ version, date, day, bullets, notes }`.
 - Header = `Wednesday, 5th of October` style.  
 - Greeting = based on time:
   - Morning: “Good morning!”  
-  - Afternoon: “Hi!”  
+  - Afternoon: “Good afternoon!”  
   - Evening: “Good evening!”.
 
 ### 4.2 Cards

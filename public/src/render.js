@@ -91,25 +91,28 @@ function buildFolderHeader(cardKey, folderKey, count) {
 }
 
 function buildRow(item, { checkable, cardKey, folder }) {
-  const li = el("li", "mt-3 flex items-center gap-2 px-3");
+  // Everything lines up with the FIRST line of the label (text-xl = a 28px line),
+  // so a wrapped item keeps its handle, checkbox and buttons beside its first
+  // line instead of floating next to the middle of the text.
+  const li = el("li", "mt-3 flex items-start gap-2 px-3");
   li.dataset.folder = folder;
   li.dataset.itemId = item.id;
   li.draggable = true;
 
-  const handle = el("span", "ml-1 cursor-grab select-none text-accents/60", "⋮⋮");
+  const handle = el("span", "ml-1 cursor-grab select-none text-accents/60 leading-7", "⋮⋮");
   handle.setAttribute("data-handle", "1");
 
   const labelEl = el("span", "flex-1 text-accents font-bold tracking-wide text-xl font-sec", item.text);
   labelEl.setAttribute("data-role", "label");
 
-  const edit = el("button", "px-2 py-1 rounded-md text-accents/80 hover:text-white hover:bg-neutral transition-colors", "✎");
+  const edit = el("button", "-mt-0.5 px-2 py-1 rounded-md text-accents/80 hover:text-white hover:bg-neutral transition-colors", "✎");
   edit.type = "button"; edit.title = "Edit"; edit.setAttribute("data-role", "edit");
 
-  const del = el("button", "px-2 py-1 rounded-md text-red-400 hover:text-white hover:bg-neutral transition-colors", "✕");
+  const del = el("button", "-mt-0.5 px-2 py-1 rounded-md text-red-400 hover:text-white hover:bg-neutral transition-colors", "✕");
   del.type = "button"; del.title = `Remove "${item.text}"`; del.setAttribute("data-role", "delete");
 
   if (checkable) {
-    const row = el("label", "flex items-center gap-3 flex-1");
+    const row = el("label", "flex items-start gap-3 flex-1");
     const inputId = `cb-${item.id}`;
     row.setAttribute("for", inputId);
 
@@ -119,7 +122,7 @@ function buildRow(item, { checkable, cardKey, folder }) {
     cb.checked = !!item.done;
     cb.setAttribute("data-role", "checkbox");
 
-    const boxWrap = el("span", "relative inline-flex items-center justify-center w-5 h-5");
+    const boxWrap = el("span", "relative inline-flex items-center justify-center w-5 h-5 mt-1");
     const box = el("span", "w-5 h-5 rounded bg-white border-2 border-neutral pointer-events-none");
     box.setAttribute("aria-hidden", "true");
     box.classList.toggle("border-main", !item.done);

@@ -288,6 +288,9 @@
   .my-auto {
     margin-block: auto;
   }
+  .-mt-0\.5 {
+    margin-top: calc(var(--spacing) * -0.5);
+  }
   .-mt-3 {
     margin-top: calc(var(--spacing) * -3);
   }
@@ -719,6 +722,10 @@
   .text-xl {
     font-size: var(--text-xl);
     line-height: var(--tw-leading, var(--text-xl--line-height));
+  }
+  .leading-7 {
+    --tw-leading: calc(var(--spacing) * 7);
+    line-height: calc(var(--spacing) * 7);
   }
   .leading-loose {
     --tw-leading: var(--leading-loose);
