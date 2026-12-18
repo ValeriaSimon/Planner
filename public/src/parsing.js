@@ -31,15 +31,44 @@ export function displayFolder(path) {
   return s.split(/\s+/).map(capFirst).join(" ");
 }
 
-// Parse "Item text #folderA #folderB/sub". Everything before the first "#" is
-// the item text. Tags are deduped and normalized; "#unfiled" resolves to no tag.
-export function parseItemAndTags(line, { isTimeCard = false } = {}) {
-  const s = String(line || "").trim();
-  if (!s) return { text: "", folders: [] };
-  if (isTimeCard) return { text: s, folders: [] };
+// The syntax, the same everywhere an item is typed (a card's input, editing an
+// item, the drawer, quick-add):
+//   @card    sends the item to that card ("@home", "@am")
+//   #folder  files it in a folder of the card ("#repairs")
+// e.g. "Call the plumber @home #repairs".
+//
+// `routes` maps each name a card answers to (normalized, no "@") to its data-key;
+// the caller builds it from the page (cards.js cardAliases). Without it "@" means
+// nothing. An "@word" that isn't a card name is left in the text, so "ask @dana"
+// and "bob@x.com" stay as typed. Pulls the "@card" tokens out of `s`.
+function takeRoutes(s, routes) {
+  if (!routes || !s.includes("@")) return { rest: s, keys: [] };
+  const keys = [];
+  const parts = s.split(/(\s+)/).filter((tok) => {
+    if (tok[0] !== "@" || tok.length < 2) return true;
+    const key = routes.get(normalizeFolderPath(tok.slice(1)));
+    if (!key) return true;
+    if (!keys.includes(key)) keys.push(key);
+    return false;
+  });
+  if (!keys.length) return { rest: s, keys };
+  return { rest: parts.join("").replace(/\s+/g, " ").trim(), keys };
+}
+
+// Parse "Item text @card #folderA #folderB/sub" into { text, folders, routes }.
+// "@card" tokens can sit anywhere; of the rest, everything before the first "#"
+// is the item text. Tags are deduped and normalized; "#unfiled" resolves to no tag.
+// `routes` in the result holds the resolved card keys, in the order typed.
+export function parseItemAndTags(line, { isTimeCard = false, routes = null } = {}) {
+  const input = String(line || "").trim();
+  if (!input) return { text: "", folders: [], routes: [] };
+  const { rest: s, keys } = takeRoutes(input, routes);
+  // A time card has no folders, so its "#" means nothing: unless the item is being
+  // sent to another card, where the "#folder" is for that card.
+  if (isTimeCard && !keys.length) return { text: s, folders: [], routes: keys };
 
   const i = s.indexOf("#");
-  if (i < 0) return { text: s, folders: [] };
+  if (i < 0) return { text: s, folders: [], routes: keys };
 
   const text = s.slice(0, i).trim();
 
@@ -54,7 +83,24 @@ export function parseItemAndTags(line, { isTimeCard = false } = {}) {
 
   const seen = new Set();
   const folders = tags.filter(t => (seen.has(t) ? false : (seen.add(t), true)));
-  return { text, folders };
+  return { text, folders, routes: keys };
+}
+
+// Every (card, folder) an entry should land in: each "@card" crossed with each
+// "#folder", or `here` (the card being typed in) when no card was named, and no
+// folder when none was given. Time cards have no folders, so they get one
+// unfiled spot however many folders were typed. Empty if there is nowhere to go.
+export function expandTargets({ folders = [], routes = [] }, here = null, timeKeys = []) {
+  const cards = routes.length ? routes : (here ? [here] : []);
+  const out = [], seen = new Set();
+  for (const cardKey of cards) {
+    const fs = timeKeys.includes(cardKey) || !folders.length ? [""] : folders;
+    for (const folder of fs) {
+      const id = `${cardKey}\u0000${folder}`;
+      if (!seen.has(id)) { seen.add(id); out.push({ cardKey, folder }); }
+    }
+  }
+  return out;
 }
 
 // "-folderName" command => delete that folder.
@@ -63,25 +109,33 @@ export function parseFolderDelete(line) {
   return m ? m[1].toLowerCase() : null;
 }
 
-// Split a submitted line/comma/newline blob into { del, text, folders } entries.
-// If only the last entry carries tags, those tags apply to all the untagged
-// entries before it.
-export function parseEntries(raw, { isTimeCard = false } = {}) {
+// Reorder `items` in place so their folders come in the order of `order` (folder
+// keys, "" = Unfiled), each folder's items keeping their relative order. A folder
+// missing from `order` goes last.
+export function regroupByFolder(items, order) {
+  const rank = new Map(order.map((f, i) => [f, i]));
+  const at = (it) => (rank.has(it.folder || "") ? rank.get(it.folder || "") : order.length);
+  const sorted = items.map((it, i) => ({ it, i })).sort((a, b) => at(a.it) - at(b.it) || a.i - b.i).map((x) => x.it);
+  items.splice(0, items.length, ...sorted);
+}
+
+// Split a submitted newline/semicolon blob into { del, text, folders, routes }
+// entries. If only the last entry carries tags (@card and/or #folder), those tags
+// apply to all the untagged entries before it.
+export function parseEntries(raw, { isTimeCard = false, routes = null } = {}) {
   const parts = String(raw || "").split(/[\n;]+/).map(s => s.trim()).filter(Boolean);
   const entries = parts.map(line => {
     const del = parseFolderDelete(line);
-    const { text, folders } = parseItemAndTags(line, { isTimeCard });
-    return { del, text, folders };
+    const { text, folders, routes: keys } = parseItemAndTags(line, { isTimeCard, routes });
+    return { del, text, folders, routes: keys };
   });
 
-  if (!isTimeCard) {
-    const nonDel = entries.filter(e => !e.del);
-    if (nonDel.length > 1) {
-      const last = nonDel[nonDel.length - 1];
-      if ((last.folders?.length || 0) && nonDel.slice(0, -1).every(e => (e.folders?.length || 0) === 0)) {
-        const common = last.folders.slice();
-        nonDel.slice(0, -1).forEach(e => { e.folders = common.slice(); });
-      }
+  const tagged = (e) => (e.folders?.length || 0) + (e.routes?.length || 0) > 0;
+  const nonDel = entries.filter(e => !e.del);
+  if (nonDel.length > 1) {
+    const last = nonDel[nonDel.length - 1];
+    if (tagged(last) && nonDel.slice(0, -1).every(e => !tagged(e))) {
+      nonDel.slice(0, -1).forEach(e => { e.folders = last.folders.slice(); e.routes = last.routes.slice(); });
     }
   }
   return entries;

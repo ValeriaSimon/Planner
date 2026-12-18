@@ -1,4 +1,5 @@
-// Drag-to-reorder within a list, drag-onto-another-item to re-file into that
+// Drag-to-reorder within a list, drag a folder header to reorder the folders
+// (the header takes its rows with it), drag-onto-another-item to re-file into that
 // item's folder, and drag an item onto a different card to move it there.
 // One delegated listener set per list / card (attached once, since render.js
 // fully rebuilds the list's children on every change).
@@ -8,6 +9,8 @@
 
 let dragSrc = null;
 let dragFromKey = "";
+let dragFolder = null; // while a folder header is dragged: that folder's key ("" = Unfiled)
+let dragGroup = [];    // ...and its header plus rows, dimmed while they travel
 let hotCard = null; // the element currently highlighted as a drop target
 
 // Added to the hovered drop target; what it looks like (a slight grow) is defined
@@ -22,9 +25,23 @@ export function isDragging() { return !!dragSrc; }
 // on (and live sync refreshes blocked) until the next drag.
 function endDrag() {
   dragSrc?.classList.remove("opacity-50");
+  dragGroup.forEach((n) => n.classList.remove("opacity-50"));
   dragSrc = null;
   dragFromKey = "";
+  dragFolder = null;
+  dragGroup = [];
   clearHot();
+}
+
+const headerKey = (h) => (h.dataset.folderHeader === "__none" ? "" : h.dataset.folderHeader);
+
+// The folder whatever is under the pointer belongs to: a header's own, or the
+// folder of a row. null for anything else (the list's padding, say).
+function folderAt(target) {
+  const h = target.closest("li[data-folder-header]");
+  if (h) return { key: headerKey(h), header: h };
+  const row = target.closest("li[data-item-id]");
+  return row ? { key: row.dataset.folder || "", header: null } : null;
 }
 
 function clearHot() {
@@ -32,10 +49,27 @@ function clearHot() {
   hotCard = null;
 }
 
-export function makeSortable(listEl, { onReorder }) {
+// onReorder(movedId, newFolder, orderedIds) after a row is dropped;
+// onReorderFolders(order) after a folder is, with every folder key in its new order.
+export function makeSortable(listEl, { onReorder, onReorderFolders }) {
   const mine = () => !!dragSrc && listEl.contains(dragSrc);
+  const headers = () => [...listEl.querySelectorAll("li[data-folder-header]")];
 
   listEl.addEventListener("dragstart", (e) => {
+    const header = e.target.closest("li[data-folder-header]");
+    if (header) {
+      if (e.target.closest("button,input,[contenteditable='true']")) { e.preventDefault(); return; }
+      const key = headerKey(header);
+      dragSrc = header;
+      dragFolder = key;
+      dragFromKey = header.closest("[data-key]")?.dataset.key || "";
+      dragGroup = [header, ...[...listEl.querySelectorAll("li[data-item-id]")].filter((r) => (r.dataset.folder || "") === key)];
+      dragGroup.forEach((n) => n.classList.add("opacity-50"));
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", `folder:${key}`);
+      return;
+    }
+
     const li = e.target.closest("li[data-item-id]");
     if (!li) { e.preventDefault(); return; }
     const label = li.querySelector('[data-role="label"]');
@@ -52,14 +86,43 @@ export function makeSortable(listEl, { onReorder }) {
 
   listEl.addEventListener("dragover", (e) => {
     if (!mine()) return; // another card's item: the card-level handler takes it
+    if (dragFolder !== null) {
+      const over = folderAt(e.target);
+      if (!over || over.key === dragFolder) { clearHot(); return; }
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      const target = over.header || headers().find((h) => headerKey(h) === over.key);
+      if (target && hotCard !== target) { clearHot(); target.classList.add(HOT); hotCard = target; }
+      return;
+    }
     const li = e.target.closest("li[data-item-id]");
     if (!li) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = "move";
   });
 
+  listEl.addEventListener("dragleave", (e) => {
+    if (dragFolder !== null && !listEl.contains(e.relatedTarget)) clearHot();
+  });
+
   listEl.addEventListener("drop", (e) => {
     if (!mine()) return;
+    if (dragFolder !== null) {
+      // Dropped on another folder (its header or one of its rows): the dragged
+      // folder takes that folder's place, after it when moving down, before it
+      // when moving up.
+      const over = folderAt(e.target);
+      if (!over || over.key === dragFolder) return;
+      const order = headers().map(headerKey);
+      const from = order.indexOf(dragFolder), to = order.indexOf(over.key);
+      if (from < 0 || to < 0) return;
+      e.preventDefault();
+      order.splice(from, 1);
+      order.splice(to, 0, dragFolder);
+      endDrag();
+      onReorderFolders?.(order);
+      return;
+    }
     const li = e.target.closest("li[data-item-id]");
     if (!li || dragSrc === li) return;
     e.preventDefault();
@@ -98,7 +161,7 @@ export function makeSortable(listEl, { onReorder }) {
 // (dropped on a row: take that row's folder and sit next to it) or { folder }
 // (dropped on a folder header).
 export function makeCardDropTarget(rootEl, cardKey, { onDrop }) {
-  const foreign = () => !!dragSrc && !!dragFromKey && dragFromKey !== cardKey;
+  const foreign = () => !!dragSrc && dragFolder === null && !!dragFromKey && dragFromKey !== cardKey;
 
   rootEl.addEventListener("dragover", (e) => {
     if (!foreign()) return;

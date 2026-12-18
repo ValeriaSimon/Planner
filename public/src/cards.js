@@ -1,14 +1,45 @@
 // How to drop an item into any card on the page, and how to move one between
-// cards. Shared by the drawer (landing a stashed item) and drag-and-drop between
-// cards, so neither has to know whether a card is a checklist or a bullets list.
+// cards. Shared by the drawer (landing a stashed item), drag-and-drop between
+// cards, "@card" routing and quick-add, so none of them has to know whether a card
+// is a checklist or a bullets list.
 
 import * as state from "./state.js";
-import { norm } from "./parsing.js";
+import { norm, capFirst, normalizeFolderPath, displayFolder, expandTargets } from "./parsing.js";
 
 export function cardKind(cardKey) {
   if (document.querySelector(`[data-bullets][data-key="${cardKey}"]`)) return "bullets";
   if (document.querySelector(`[data-checklist][data-key="${cardKey}"]`)) return "checklist";
   return null;
+}
+
+const CARD_SELECTOR = "[data-checklist][data-key],[data-bullets][data-key]";
+
+function cardTitle(cardEl) {
+  return (cardEl.querySelector("h3")?.firstChild?.textContent || "").trim();
+}
+
+// What "@card" can name, on this page: every non-time card by its data-key and by
+// its heading ("@work", "@planner"), plus the time cards' short names @am / @mid /
+// @pm. The one definition of "@card" for every place an item is typed. Read from
+// the page each time, so a card added to the HTML is routable with no other change.
+export function cardAliases() {
+  const map = new Map([["am", "morning"], ["mid", "daytime"], ["pm", "evening"]]);
+  document.querySelectorAll(CARD_SELECTOR).forEach((cardEl) => {
+    const key = cardEl.dataset.key;
+    if (!key || state.TIME_KEYS.includes(key)) return;
+    map.set(normalizeFolderPath(key), key);
+    const slug = normalizeFolderPath(cardTitle(cardEl));
+    if (slug) map.set(slug, key);
+  });
+  return map;
+}
+
+// Every card on the page, in page order, as { key, title } (for "which card?").
+export function cardChoices() {
+  return [...document.querySelectorAll(CARD_SELECTOR)].map((cardEl) => ({
+    key: cardEl.dataset.key,
+    title: cardTitle(cardEl) || displayFolder(cardEl.dataset.key),
+  }));
 }
 
 function itemsOf(cardKey, kind) {
@@ -53,6 +84,25 @@ export function placeItem(cardKey, { text, folder = "", done = false }, { skipDu
     if (f) ensureFolder(f);
   });
   return "added";
+}
+
+// Put one typed entry ({ text, folders }) into a card: the text once per folder
+// (or once, unfiled), skipping an open duplicate (time cards allow repeats). With
+// no text it just creates the folders, which only checklist cards keep when empty.
+// Returns how many items were added.
+export function placeEntry(cardKey, { text, folders = [] }) {
+  const isTime = state.TIME_KEYS.includes(cardKey);
+  if (!text) {
+    if (!isTime && folders.length && cardKind(cardKey) === "checklist") {
+      state.mutate(cardKey, (card, { ensureFolder }) => folders.forEach((f) => ensureFolder(f)));
+    }
+    return 0;
+  }
+  let added = 0;
+  for (const { folder } of expandTargets({ folders }, cardKey, state.TIME_KEYS)) {
+    if (placeItem(cardKey, { text: capFirst(text), folder }, { skipDuplicate: !isTime }) === "added") added++;
+  }
+  return added;
 }
 
 function removeItem(cardKey, kind, itemId) {

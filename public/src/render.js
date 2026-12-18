@@ -70,8 +70,10 @@ export function updateClearCheckedVisibility(root) {
 }
 
 function buildFolderHeader(cardKey, folderKey, count) {
-  const header = el("li", "mt-4 px-3 py-1 flex items-center justify-between bg-white/70");
+  // Draggable: drag a folder by its header to reorder folders (dragdrop.js).
+  const header = el("li", "mt-4 px-3 py-1 flex items-center justify-between bg-white/70 cursor-grab");
   header.setAttribute("data-folder-header", folderKey || "__none");
+  header.draggable = true;
 
   const left = el("div", "flex items-center gap-2");
   const caret = el("i", "fa-solid fa-caret-up collapseFolderCaret text-neutral hover:cursor-pointer");

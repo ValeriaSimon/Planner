@@ -24,6 +24,13 @@
             <h2 class="text-2xl font-sec font-bold text-white text-right mr-8 py-3">
                 Planning for <span id="today"></span>
             </h2>
+            <!-- Quick add: "Call the plumber @home #repairs" (@card routes, #folder files) -->
+            <form data-quickadd class="w-full pr-8 pb-2">
+                <input type="text" data-quickadd-input autocomplete="off" aria-label="Quick add an item"
+                    placeholder="Quick add: Call the plumber @home #repairs"
+                    class="w-full rounded-full bg-white px-5 pt-[13px] pb-[3px] text-xl font-sec font-bold tracking-wide text-accents caret-accents placeholder:text-accents/50 focus:outline-none focus:ring-4 focus:ring-main" />
+                <div data-quickadd-msg aria-live="polite" class="mt-2 min-h-7 text-right font-sec text-white"></div>
+            </form>
         </div>
         <img src="images/garland.png" alt="Morning Image" class="h-64 w-[50%] object-fill pt-10" />
     </header>
@@ -296,7 +303,10 @@
         <!-- RIGHT COLUMN (Work) ---------------------------------------------->
         <section class="py-32 flex-col">
             <div class="flex">
-                <img src="images/hanging.png" alt="Hanging Image" class="h-[700px] mt-8" />
+                <!-- More plants are added below this one as the column grows (plants.js) -->
+                <div data-plants class="relative shrink-0">
+                    <img src="images/hanging.png" alt="Hanging Image" class="h-[700px] mt-8" />
+                </div>
                 <div class="flex gap-20">
                     <div class="w-[50%]">
                         <div class="bg-white p-8 outline-4 outline-accents rounded-lg relative" data-checklist

@@ -125,6 +125,10 @@ function ensureCardFolder(cardKey, folderKey) {
   const list = headers[cardKey] || (headers[cardKey] = []);
   if (!list.includes(folderKey)) list.push(folderKey);
 }
+function setCardFolders(cardKey, order) {
+  const headers = day[FOLDER_HEADERS_KEY] || (day[FOLDER_HEADERS_KEY] = {});
+  headers[cardKey] = order.slice();
+}
 function removeCardFolder(cardKey, folderKey) {
   const headers = day[FOLDER_HEADERS_KEY];
   if (headers?.[cardKey]) headers[cardKey] = headers[cardKey].filter(f => f !== folderKey);
@@ -137,6 +141,7 @@ export function mutate(cardKey, fn) {
   fn(card, {
     ensureFolder: (f) => ensureCardFolder(cardKey, f),
     removeFolder: (f) => removeCardFolder(cardKey, f),
+    setFolders: (order) => setCardFolders(cardKey, order),
   });
   day.__lastModified = Date.now();
   renderCard?.(cardKey);

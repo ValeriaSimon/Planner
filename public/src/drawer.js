@@ -4,45 +4,13 @@
 
 import { DRAWER_KEY, loadJSON, saveJSON, getPlannerDate, ymd } from "./storage.js";
 import * as state from "./state.js";
-import { parseItemAndTags, normalizeFolderPath, displayFolder, capFirst } from "./parsing.js";
+import { parseEntries, expandTargets, displayFolder, capFirst } from "./parsing.js";
 import { el } from "./dom.js";
-import { placeItem } from "./cards.js";
+import { placeItem, cardAliases } from "./cards.js";
 
 function readDrawer() { return loadJSON(DRAWER_KEY, []); }
 function writeDrawer(items) { saveJSON(DRAWER_KEY, items); }
 function drawerId() { return `drw-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`; }
-
-// Reserved tags (#am/#mid/#pm) plus every non-time card's own key/title become
-// aliases for its data-key. Time cards are only reachable via am/mid/pm, since
-// a drawer item has no "current card" context to infer a folder tag from.
-function buildCardAliasMap() {
-  const map = new Map([["am", "morning"], ["mid", "daytime"], ["pm", "evening"]]);
-  document.querySelectorAll("[data-checklist][data-key],[data-bullets][data-key]").forEach(card => {
-    const key = card.dataset.key;
-    if (!key || state.TIME_KEYS.includes(key)) return;
-    map.set(normalizeFolderPath(key), key);
-    const titleText = (card.querySelector("h3")?.firstChild?.textContent || "").trim();
-    const slug = normalizeFolderPath(titleText);
-    if (slug) map.set(slug, key);
-  });
-  return map;
-}
-
-// The first tag that resolves via the alias map becomes the destination card;
-// if that card supports folders, the next tag (if any) is the sub-folder.
-function resolveDrawerTarget(raw, aliasMap) {
-  const { text, folders } = parseItemAndTags(raw, { isTimeCard: false });
-  let cardKey = null, folder = "";
-  for (const tag of folders) {
-    if (!cardKey) {
-      const resolved = aliasMap.get(tag);
-      if (resolved) { cardKey = resolved; continue; }
-    } else if (!state.TIME_KEYS.includes(cardKey) && !folder) {
-      folder = tag;
-    }
-  }
-  return { text: capFirst(text), cardKey, folder };
-}
 
 // Month/year steps keep the ORIGINAL day-of-month, clamped to the length of the
 // month they land in. Plain setMonth() overflows instead (Jan 31 + 1 month =
@@ -142,7 +110,6 @@ export function wireDrawerModal() {
   const overlay = document.querySelector("[data-drawer-overlay]");
   if (!overlay) return;
 
-  const aliasMap = buildCardAliasMap();
   const form = overlay.querySelector("[data-drawer-form]");
   const textIn = overlay.querySelector("[data-drawer-text]");
   const dateIn = overlay.querySelector("[data-drawer-date]");
@@ -173,27 +140,29 @@ export function wireDrawerModal() {
     e.preventDefault();
     const raw = (textIn?.value || "").trim();
     const targetDate = dateIn?.value || "";
-    const { text, cardKey, folder } = resolveDrawerTarget(raw, aliasMap);
 
-    if (!targetDate || !text || !cardKey) {
-      if (errorEl) {
-        errorEl.textContent = !targetDate
-          ? "Pick a target date."
-          : (!text ? "Type something to stash." : "Add a destination tag (e.g. #am, #shopping).");
-        errorEl.classList.remove("hidden");
-      }
+    // The same typing rules as everywhere: "Take meds @am; buy a gift @shopping #ideas".
+    // Each item must name its card; each (card, folder) it names becomes one entry.
+    const entries = parseEntries(raw, { routes: cardAliases() }).filter((en) => !en.del);
+    const problem = !targetDate ? "Pick a target date."
+      : (!entries.length || entries.some((en) => !en.text)) ? "Type something to stash."
+      : entries.some((en) => !en.routes.length) ? "Name a card for each item, e.g. @am or @shopping."
+      : "";
+    if (problem) {
+      if (errorEl) { errorEl.textContent = problem; errorEl.classList.remove("hidden"); }
       return;
     }
     errorEl?.classList.add("hidden");
 
-    const item = {
-      id: drawerId(), rawText: raw, text, cardKey, folder,
+    const createdAt = new Date().toISOString();
+    const fresh = entries.flatMap((en) => expandTargets(en, null, state.TIME_KEYS).map(({ cardKey, folder }) => ({
+      id: drawerId(), rawText: raw, text: capFirst(en.text), cardKey, folder,
       targetDate, anchorDay: Number(targetDate.slice(8, 10)), targetTime: null,
       repeat: repeatToggle?.checked ? (repeatSelect?.value || "daily") : "none",
       lastLandedDate: null,
-      createdAt: new Date().toISOString(),
-    };
-    writeDrawer([...readDrawer(), item]);
+      createdAt,
+    })));
+    writeDrawer([...readDrawer(), ...fresh]);
 
     form.reset();
     repeatSelect?.classList.add("hidden");

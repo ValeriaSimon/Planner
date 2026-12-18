@@ -13,7 +13,7 @@ globalThis.localStorage = {
 
 const storage = await import("./storage.js");
 const { createLedger, WHOLE } = await import("./sync-ledger.js");
-const { reconcileCarried, advanceDays } = await import("./rollover.js");
+const { reconcileCarried, advanceDays, mergeFolderOrder } = await import("./rollover.js");
 const { fastForwardTargetDate } = await import("./drawer.js");
 const { deriveSyncState } = await import("./sync-status.js");
 
@@ -198,6 +198,35 @@ test("reconcileCarried: empty folder headers carry, merged without duplicates", 
   const target = { __folderHeaders: { work: ["ideas"] } };
   reconcileCarried(src, target, TIME);
   assert.deepEqual(target.__folderHeaders.work, ["ideas", "later"]);
+});
+
+test("folder order: a reorder on Today reaches Tomorrow", () => {
+  const today = { work: card(["x"]), __folderHeaders: { work: ["a", "b", "c"] } };
+  const tomorrow = {};
+  reconcileCarried(today, tomorrow, TIME);
+  assert.deepEqual(tomorrow.__folderHeaders.work, ["a", "b", "c"]);
+  today.__folderHeaders.work = ["c", "a", "b"];
+  reconcileCarried(today, tomorrow, TIME);
+  assert.deepEqual(tomorrow.__folderHeaders.work, ["c", "a", "b"]);
+});
+
+test("folder order: a reorder made on Tomorrow survives while Today's order is unchanged", () => {
+  const today = { work: card(["x"]), __folderHeaders: { work: ["a", "b", "c"] } };
+  const tomorrow = {};
+  reconcileCarried(today, tomorrow, TIME);
+  tomorrow.__folderHeaders.work = ["b", "c", "a"];            // reordered while planning Tomorrow
+  assert.equal(reconcileCarried(today, tomorrow, TIME), false, "nothing to do, and nothing overwritten");
+  assert.deepEqual(tomorrow.__folderHeaders.work, ["b", "c", "a"]);
+
+  today.__folderHeaders.work = ["a", "b", "c", "d"];          // a NEW folder on Today is not a reorder
+  reconcileCarried(today, tomorrow, TIME);
+  assert.deepEqual(tomorrow.__folderHeaders.work, ["b", "c", "a", "d"]);
+});
+
+test("mergeFolderOrder: Today's order wins when it changed (or was never carried); Tomorrow-only folders stay after", () => {
+  assert.deepEqual(mergeFolderOrder(["a", "b"], ["x", "b"], undefined), ["a", "b", "x"]);
+  assert.deepEqual(mergeFolderOrder(["b", "a"], ["a", "x", "b"], ["a", "b"]), ["b", "a", "x"]);
+  assert.deepEqual(mergeFolderOrder(["a", "b"], ["b", "x", "a"], ["a", "b"]), ["b", "x", "a"]);
 });
 
 test("reconcileCarried: the Planner card carries like any other non-time card", () => {

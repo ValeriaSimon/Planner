@@ -38,6 +38,20 @@ function carriedMetaEqual(a = {}, b = {}) {
   return true;
 }
 
+// Folder order of one card on Tomorrow. `today` is Today's order, `own` is what
+// Tomorrow has now, `lastCarried` is Today's order the last time it was carried
+// (undefined if never). If Today's folders were reordered since then, Today's
+// order wins, so a reorder reaches the next day. If not, Tomorrow keeps its own
+// order, so a reorder made there survives, and folders new on Today are appended.
+// Folders only Tomorrow has stay (after Today's, when Today's order wins).
+export function mergeFolderOrder(today, own, lastCarried) {
+  const inBoth = (a, b) => a.filter((f) => b.includes(f)).join("\u0000");
+  const todayReordered = !lastCarried || inBoth(lastCarried, today) !== inBoth(today, lastCarried);
+  return todayReordered
+    ? [...today, ...own.filter((f) => !today.includes(f))]
+    : [...own, ...today.filter((f) => !own.includes(f))];
+}
+
 // Make `tomorrowData` reflect `todayData`'s unfinished items, mutating it in
 // place. Returns true if anything changed.
 //
@@ -47,7 +61,9 @@ function carriedMetaEqual(a = {}, b = {}) {
 // user has since edited a carried item on Tomorrow (retagged its folder, ...),
 // that edit is respected instead of being duplicated back in. Time-block cards
 // (`timeKeys`) never carry. Registered (possibly empty) folder headers are
-// carried too, so a folder you created and haven't filled yet survives.
+// carried too, so a folder you created and haven't filled yet survives, and so
+// does a reordering of them (see mergeFolderOrder; the order Today had when it
+// was last carried is kept in Tomorrow's __carriedFolders).
 export function reconcileCarried(todayData, tomorrowData, timeKeys = []) {
   const prevCarriedMeta = tomorrowData.__carried || {};
   const newCarriedMeta = {};
@@ -56,6 +72,8 @@ export function reconcileCarried(todayData, tomorrowData, timeKeys = []) {
   const todayHeaders = todayData[FOLDER_HEADERS_KEY] || {};
   const tomHeaders = tomorrowData[FOLDER_HEADERS_KEY] || {};
   let headersChanged = false;
+  const prevFolderSnap = tomorrowData.__carriedFolders || {};
+  const newFolderSnap = {};
 
   const keys = Object.keys(todayData).filter((k) => !timeKeys.includes(k));
 
@@ -66,7 +84,8 @@ export function reconcileCarried(todayData, tomorrowData, timeKeys = []) {
     const th = todayHeaders[key] || [];
     if (th.length) {
       const existingHeaders = tomHeaders[key] || [];
-      const merged = Array.from(new Set([...existingHeaders, ...th]));
+      const merged = mergeFolderOrder(th, existingHeaders, prevFolderSnap[key]);
+      newFolderSnap[key] = th.slice();
       if (existingHeaders.length !== merged.length || existingHeaders.some((v, i) => v !== merged[i])) {
         tomHeaders[key] = merged;
         headersChanged = true;
@@ -117,8 +136,10 @@ export function reconcileCarried(todayData, tomorrowData, timeKeys = []) {
 
   if (headersChanged) tomorrowData[FOLDER_HEADERS_KEY] = tomHeaders;
 
-  if (changed || headersChanged || !carriedMetaEqual(tomorrowData.__carried || {}, newCarriedMeta)) {
+  if (changed || headersChanged || !carriedMetaEqual(tomorrowData.__carried || {}, newCarriedMeta)
+      || !carriedMetaEqual(prevFolderSnap, newFolderSnap)) {
     tomorrowData.__carried = newCarriedMeta;
+    tomorrowData.__carriedFolders = newFolderSnap;
     tomorrowData.__lastModified = Date.now();
     return true;
   }

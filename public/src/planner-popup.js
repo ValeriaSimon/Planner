@@ -1,7 +1,7 @@
 // The Planner card (to-dos about the planner app itself) lives in a popup that a
 // small corner button opens, so it doesn't take up room in the workspace. The card
 // stays in the page DOM, hidden, so everything keyed off cards (rendering,
-// carry-over, backups, drawer `#planner` routing) works exactly as for any other.
+// carry-over, backups, drawer `@planner` routing) works exactly as for any other.
 
 import { makeCardDropTarget } from "./dragdrop.js";
 import { moveBetweenCards } from "./cards.js";

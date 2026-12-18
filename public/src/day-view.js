@@ -9,6 +9,7 @@ import { wireList } from "./list.js";
 import { renderCard, updateClearCheckedVisibility } from "./render.js";
 import { wireTemplates } from "./templates.js";
 import { wireCountdown } from "./countdown.js";
+import { wirePlants } from "./plants.js";
 import { wireSmoke, wireSmokePlusButton, reconcileSmokeCounted, refreshSmokeUI } from "./smoke.js";
 import { syncFromToday } from "./carryover.js";
 import { downloadDayViaHref } from "./backup.js";
@@ -175,6 +176,7 @@ export function initDayView(offset) {
   reconcileSmokeCounted();
 
   document.querySelectorAll("[data-countdown]").forEach(wireCountdown);
+  wirePlants();
 
   wireCarets();
 

@@ -4,11 +4,11 @@
 // so both are driven by the same wireList(root, { checkable }).
 
 import * as state from "./state.js";
-import { parseEntries, parseItemAndTags, normalizeFolderPath, capFirst, norm } from "./parsing.js";
+import { parseEntries, parseItemAndTags, normalizeFolderPath, capFirst, norm, regroupByFolder } from "./parsing.js";
 import { placeCaretEnd } from "./dom.js";
 import { renderCard } from "./render.js";
 import { makeSortable, makeCardDropTarget } from "./dragdrop.js";
-import { moveBetweenCards } from "./cards.js";
+import { moveBetweenCards, cardAliases, placeEntry } from "./cards.js";
 
 export function wireList(root, { checkable }) {
   if (root.__wiredList) return;
@@ -29,8 +29,9 @@ export function wireList(root, { checkable }) {
     return checkable ? (state.getCard(cardKey)?.items || []) : state.getBulletItems(cardKey);
   }
 
-  // fn(items, { ensureFolder, removeFolder }) — ensureFolder/removeFolder are
-  // no-ops for bullets, which have no persisted empty-folder registry.
+  // fn(items, { ensureFolder, removeFolder, setFolders }) — ensureFolder/removeFolder
+  // are no-ops for bullets, which have no persisted empty-folder registry; their
+  // folder order is simply the order of their items, so setFolders regroups those.
   function mutateItems(fn) {
     if (checkable) {
       state.mutate(cardKey, (card, helpers) => {
@@ -39,7 +40,7 @@ export function wireList(root, { checkable }) {
       });
     } else {
       state.mutateBullets(cardKey, (items) => {
-        fn(items, { ensureFolder() {}, removeFolder() {} });
+        fn(items, { ensureFolder() {}, removeFolder() {}, setFolders(order) { regroupByFolder(items, order); } });
       });
     }
   }
@@ -93,7 +94,12 @@ export function wireList(root, { checkable }) {
     });
   }
 
-  function submitEntry({ del, text, folders }) {
+  function submitEntry({ del, text, folders, routes = [] }) {
+    // "@card" sends the entry to that card (any number of them); whatever names
+    // this card, or no card at all, stays here and follows the rules below.
+    routes.filter((k) => k !== cardKey).forEach((k) => placeEntry(k, { text, folders }));
+    if (routes.length && !routes.includes(cardKey)) return;
+
     if (isTimeCard) { if (text) addItem(capFirst(text), ""); return; }
     if (del) { deleteFolderCommand(del); return; }
 
@@ -115,7 +121,7 @@ export function wireList(root, { checkable }) {
     e.preventDefault();
     const raw = (input.value || "").trim();
     if (!raw) return;
-    parseEntries(raw, { isTimeCard }).forEach(submitEntry);
+    parseEntries(raw, { isTimeCard, routes: cardAliases() }).forEach(submitEntry);
     input.value = "";
   });
 
@@ -150,28 +156,34 @@ export function wireList(root, { checkable }) {
       const text = (labelEl.textContent || "").trim();
       if (!text) { removeItem(itemId); return; }
 
-      const parsed = parseItemAndTags(text, { isTimeCard });
-      // Edited down to just "#folder" (no text left): keep the original wording
-      // and only move it, rather than saving an empty item.
+      const parsed = parseItemAndTags(text, { isTimeCard, routes: cardAliases() });
+      // Edited down to just "#folder" or "@card" (no text left): keep the original
+      // wording and only move it, rather than saving an empty item.
       const newText = capFirst(parsed.text || "") || original;
       const destFolder = (!isTimeCard && parsed.folders && parsed.folders.length) ? parsed.folders[0] : null;
+      // "@card" sends the item to that card (the first one named; naming this
+      // card is a no-op), taking the typed #folder along. Otherwise #folder
+      // re-files it within this card.
+      const destCard = parsed.routes.find((k) => k !== cardKey) || null;
+      const localFolder = destCard ? null : destFolder;
 
       mutateItems((items, { ensureFolder }) => {
         const item = items.find(it => it.id === itemId);
         if (!item) return;
         item.text = newText;
-        if (destFolder !== null && String(item.folder || "") !== String(destFolder)) {
+        if (localFolder !== null && String(item.folder || "") !== String(localFolder)) {
           const normText = norm(newText);
-          const dupIdx = items.findIndex(it => it.id !== itemId && !it.done && (it.folder || "") === destFolder && norm(it.text) === normText);
+          const dupIdx = items.findIndex(it => it.id !== itemId && !it.done && (it.folder || "") === localFolder && norm(it.text) === normText);
           if (dupIdx >= 0) {
             const selfIdx = items.findIndex(it => it.id === itemId);
             if (selfIdx >= 0) items.splice(selfIdx, 1);
           } else {
-            item.folder = destFolder;
-            ensureFolder(destFolder);
+            item.folder = localFolder;
+            ensureFolder(localFolder);
           }
         }
       });
+      if (destCard) moveBetweenCards(cardKey, itemId, destCard, destFolder !== null ? { folder: destFolder } : {});
 
       root.querySelector(`[data-role="edit"]`)?.focus();
     }
@@ -241,7 +253,7 @@ export function wireList(root, { checkable }) {
     });
   }
 
-  // --- Drag reorder ---
+  // --- Drag reorder: rows within a list, and whole folders by their header ---
 
   makeSortable(list, {
     onReorder(movedId, newFolder, orderedIds) {
@@ -256,6 +268,9 @@ export function wireList(root, { checkable }) {
         items.length = 0;
         items.push(...reordered);
       });
+    },
+    onReorderFolders(order) {
+      mutateItems((items, { setFolders }) => setFolders(order));
     },
   });
 

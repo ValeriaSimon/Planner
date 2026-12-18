@@ -23,6 +23,13 @@
             <h2 class="text-2xl font-sec font-bold text-white text-right mr-8 py-3">
                 Planning for <span id="today"></span>
             </h2>
+            <!-- Quick add: "Call the plumber @home #repairs" (@card routes, #folder files) -->
+            <form data-quickadd class="w-full pr-8 pb-2">
+                <input type="text" data-quickadd-input autocomplete="off" aria-label="Quick add an item"
+                    placeholder="Quick add: Call the plumber @home #repairs"
+                    class="w-full rounded-full bg-white px-5 pt-[13px] pb-[3px] text-xl font-sec font-bold tracking-wide text-accents caret-accents placeholder:text-accents/50 focus:outline-none focus:ring-4 focus:ring-main" />
+                <div data-quickadd-msg aria-live="polite" class="mt-2 min-h-7 text-right font-sec text-white"></div>
+            </form>
         </div>
         <img src="images/garland.png" alt="Morning Image" class="h-64 w-[50%] object-fill pt-10" />
     </header>
@@ -332,7 +339,10 @@
         <!-- RIGHT COLUMN (Work) ---------------------------------------------->
         <section class="py-32 flex-col">
             <div class="flex">
-                <img src="images/hanging.png" alt="Hanging Image" class="h-[700px] mt-8" />
+                <!-- More plants are added below this one as the column grows (plants.js) -->
+                <div data-plants class="relative shrink-0">
+                    <img src="images/hanging.png" alt="Hanging Image" class="h-[700px] mt-8" />
+                </div>
                 <div class="flex gap-20">
                     <div class="w-[50%]">
                         <div class="bg-white p-8 outline-4 outline-accents rounded-lg relative" data-checklist
@@ -657,7 +667,7 @@
             <div class="bg-white rounded-xl px-5 py-4">
                 <h1 class="text-4xl text-main font-main pb-6">Stash in drawer...</h1>
                 <form data-drawer-form class="flex flex-col gap-4">
-                    <input type="text" data-drawer-text placeholder="Take meds #am; buy a gift #shopping #ideas..."
+                    <input type="text" data-drawer-text placeholder="Take meds @am; buy a gift @shopping #ideas..."
                         class="leading-loose text-xl w-full border-b border-neutral px-3 py-2 focus:outline-none text-main font-sec font-extrabold" />
 
                     <div class="flex items-center gap-3">
