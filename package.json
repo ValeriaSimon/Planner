@@ -4,6 +4,8 @@
   "version": "1.0.0",
   "scripts": {
     "dev": "npx serve public -l 3000",
+    "dev:live": "node scripts/dev-live.mjs",
+    "dev:sandbox": "node scripts/dev-live.mjs --sandbox",
     "test": "node --test \"public/src/**/*.test.js\""
   },
   "dependencies": {

@@ -9,6 +9,18 @@
       "autoPort": true
     },
     {
+      "name": "planner-live",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev:live"],
+      "port": 3000
+    },
+    {
+      "name": "planner-sandbox",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev:sandbox"],
+      "port": 3100
+    },
+    {
       "name": "tailwind-watch",
       "runtimeExecutable": "npx",
       "runtimeArgs": ["tailwindcss", "-i", "./input.css", "-o", "./public/output.css", "--watch"],

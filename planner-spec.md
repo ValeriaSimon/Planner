@@ -129,6 +129,7 @@ Export format includes `{ version, date, day, bullets, notes }`.
 - Every local save diffs against what was previously persisted and records the changed fields in a durable ledger (`planner:unsynced:<key>` in localStorage, `sync-ledger.js`); a field is removed from the ledger only when Firestore acknowledges the write. Edits made before sign-in finished, while offline, or just before the tab closed are retried on the next save, when the connection returns, or at the next sign-in.
 - Incoming day snapshots are adopted unless they are older than the local copy (`__lastModified`); fields still owed to the server are kept locally. A device that was closed while the other one edited adopts the newer snapshot on load.
 - Pending debounced saves are flushed when the tab is hidden or closed.
+- A new device (empty storage) must never overwrite the server with blanks. The blank card every page registers at load, and the empty Tomorrow that `ensureEmptyDay` writes, are not "changes" for a field that was never stored locally (`isBlank()` in `diffTopLevel`), so nothing is owed until the user really edits something. Likewise a device whose planner date is only its own default (`planner:baseDateAuto`, set when the date was invented rather than chosen) adopts the household's planner date instead of pushing its own over it (`planBaseDateSync()`).
 - Sync status dot (bottom-right corner, `sync-status.js`): grey = connecting, green = everything delivered, amber = a write is in flight, red with “Not synced — will retry” = changes are saved on this device only (offline, a failed push, or a listener error such as permission denied). Hidden on the sign-in page.
 - Synced documents: day docs, bullets, notes, countdown, drawer, templates, planner date.
 - Run the unit tests with `npm test`.
@@ -172,3 +173,10 @@ Time cards (Morning/Daytime/Evening) don't support any of this — see below.
 - Click a folder header's caret to collapse/expand just that folder.
 - Alt-click (or Cmd/Meta-click) any folder caret to collapse/expand *every* folder on that card at once.
 - Click a card's own caret (top-right) to collapse/expand the whole card; non-time cards remember this per day.
+
+## 7. Local development
+- `npm run dev:live` — one process, live reload, two servers:
+  - `http://localhost:3000` the real app (sign in as usual; talks to the real Firestore).
+  - `http://localhost:3100` a sandbox: sign-in and Firestore sync are replaced by stubs, the first visit seeds sample items and puts the planner date 3 days behind (so "Jump to today" shows), and its "reset" link starts over. It has its own port, therefore its own localStorage, so it never sees or changes the real app's cached data.
+- Pages reload when anything in `public/` changes; a CSS-only change swaps the stylesheet in place. The Tailwind watcher runs alongside, so new classes compile as you save. (A long watch session can keep classes you've since removed in `output.css`; rebuild once with `npx tailwindcss -i ./input.css -o ./public/output.css` before committing.)
+- `npm run dev:sandbox` — sandbox only. `npm run dev` is the plain static server (no reload). `npm test` runs the unit tests.

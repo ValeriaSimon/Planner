@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* dev tooling isn't markup: keep its words from being compiled into utility classes */
+@source not "./scripts";
+
 @theme {
   --color-neutral: #1C2317;
   --color-main: #99582a;
