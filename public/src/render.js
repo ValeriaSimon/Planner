@@ -211,12 +211,18 @@ function buildRow(item, { checkable, cardKey, folder }) {
 
     labelEl.classList.toggle("line-through", !!item.done);
 
-    row.append(cb, boxWrap, labelEl);
-    li.append(handle, row, ...(tally ? [tally] : []), buildPriorityMarker(item), edit, del);
+    // The text, its tally and the priority badge share one inline flow, so on a
+    // wrapped item the badge sits right after the last word.
+    const text = el("span", "row-text");
+    text.append(labelEl, ...(tally ? [tally] : []), buildPriorityMarker(item));
+    row.append(cb, boxWrap, text);
+    li.append(handle, row, edit, del);
 
     if (!TIME_KEYS.includes(cardKey) && item.done) li.classList.add("row-done");
   } else {
-    li.append(handle, labelEl, buildPriorityMarker(item), edit, del);
+    const text = el("span", "row-text");
+    text.append(labelEl, buildPriorityMarker(item));
+    li.append(handle, text, edit, del);
   }
 
   return li;

@@ -1409,10 +1409,13 @@ html[data-band="am"] .bg img[data-band="am"], html[data-band="mid"] .bg img[data
 .card-head .caret i {
   font-size: 1.1rem;
 }
+.sheet:has(> [data-copy-all]) {
+  padding-bottom: 3.4rem;
+}
 .sheet > [data-copy-all] {
   position: absolute;
-  left: 1rem;
-  top: .8rem;
+  right: 1rem;
+  bottom: .9rem;
   z-index: 5;
   padding: .3rem .9rem;
   border-radius: 1rem;
@@ -1603,9 +1606,11 @@ html[data-band="am"] .bg img[data-band="am"], html[data-band="mid"] .bg img[data
 .row:hover .row-handle {
   opacity: .8;
 }
-.row-label {
-  flex: 0 1 auto;
+.row-text {
+  flex: 1;
   min-width: 0;
+}
+.row-label {
   color: var(--ink);
   font-size: 1.12rem;
   line-height: 1.5rem;
@@ -1662,12 +1667,12 @@ html[data-band="am"] .bg img[data-band="am"], html[data-band="mid"] .bg img[data
   display: flex;
   align-items: flex-start;
   gap: .7rem;
-  flex: 0 1 auto;
+  flex: 1;
   min-width: 0;
   cursor: pointer;
 }
 .row-tally {
-  flex: none;
+  margin-left: .4rem;
   line-height: 1.5rem;
   font-size: .85rem;
   font-weight: 700;
@@ -1675,11 +1680,11 @@ html[data-band="am"] .bg img[data-band="am"], html[data-band="mid"] .bg img[data
   font-variant-numeric: tabular-nums;
 }
 .row-prio {
-  flex: none;
-  margin-right: auto;
-  width: 2rem;
+  margin-left: .3rem;
+  vertical-align: top;
+  width: 1.8rem;
   height: 1.5rem;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   border-radius: .4rem;
@@ -1751,9 +1756,6 @@ html[data-band="am"] .bg img[data-band="am"], html[data-band="mid"] .bg img[data
 .folder-head .collapseFolderCaret {
   color: var(--title);
   cursor: pointer;
-}
-.row:has([contenteditable="true"]) .row-check, .row-label[contenteditable="true"] {
-  flex: 1 1 auto;
 }
 .row-label[contenteditable="true"] {
   background: var(--field);
@@ -2311,11 +2313,16 @@ html[data-band="am"] .bg img[data-band="am"], html[data-band="mid"] .bg img[data
 }
 .popup.dragging-out {
   pointer-events: none;
-  background: transparent;
 }
 .popup.dragging-out .sheet {
-  opacity: .25;
+  pointer-events: auto;
   transition: opacity .15s;
+}
+.popup.dragging-out.away {
+  background: transparent;
+}
+.popup.dragging-out.away .sheet {
+  opacity: .25;
 }
 @property --tw-translate-x {
   syntax: "*";

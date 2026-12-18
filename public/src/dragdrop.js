@@ -221,9 +221,10 @@ export function makeCardDropTarget(rootEl, cardKey, { onDrop }) {
 // ---- Dragging out of a popup, and the mouse wheel while dragging ----
 
 // A popup's backdrop covers the cards behind it. While an item is dragged out of a
-// popup, let the pointer through so it can be dropped on one of those cards (the
-// popup stays put, faded, so a dropped-nowhere item just snaps back). Applied a tick
-// after dragstart: changing the layout inside dragstart can cancel the drag.
+// popup, the backdrop lets the pointer through (the popup's own sheet still takes
+// drops, so items can be reordered and re-filed inside it as usual). Once the pointer
+// is off the sheet the popup fades so the cards show; back over it, it returns.
+// Applied a tick after dragstart: changing the layout inside dragstart can cancel the drag.
 const THROUGH = "dragging-out";
 
 document.addEventListener("dragstart", (e) => {
@@ -232,8 +233,13 @@ document.addEventListener("dragstart", (e) => {
   setTimeout(() => { if (dragSrc) popup.classList.add(THROUGH); }, 0);
 });
 
+document.addEventListener("dragover", (e) => {
+  const popup = document.querySelector(`.${THROUGH}`);
+  if (popup) popup.classList.toggle("away", !e.target.closest?.(".sheet"));
+}, true);
+
 function restorePopups() {
-  document.querySelectorAll(`.${THROUGH}`).forEach((p) => p.classList.remove(THROUGH));
+  document.querySelectorAll(`.${THROUGH}`).forEach((p) => p.classList.remove(THROUGH, "away"));
 }
 document.addEventListener("dragend", restorePopups);
 document.addEventListener("drop", () => setTimeout(restorePopups, 0));
