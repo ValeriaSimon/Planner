@@ -9,6 +9,7 @@ import { placeCaretEnd } from "./dom.js";
 import { renderCard } from "./render.js";
 import { makeSortable, makeCardDropTarget } from "./dragdrop.js";
 import { moveBetweenCards, cardAliases, placeEntry } from "./cards.js";
+import { isCounter, step, setCount } from "./counter.js";
 
 export function wireList(root, { checkable }) {
   if (root.__wiredList) return;
@@ -50,10 +51,13 @@ export function wireList(root, { checkable }) {
     return getItems().some(it => !it.done && (it.folder || "") === folder && norm(it.text) === normText);
   }
 
-  function addItem(text, folder = "", priority = 0) {
+  // `count` (2 or more) makes a counter item on a checklist; a bullets card has
+  // no checkboxes, so there it stays in the text ("Water x3").
+  function addItem(text, folder = "", priority = 0, count = 0) {
     mutateItems((items, { ensureFolder }) => {
-      const item = checkable ? { text, done: false, folder } : { text, folder };
+      const item = checkable ? { text, done: false, folder } : { text: count >= 2 ? `${text} x${count}` : text, folder };
       if (priority) item.priority = priority;
+      if (checkable && count >= 2) item.count = count;
       items.push(item);
       if (!isTimeCard) ensureFolder(folder);
     });
@@ -95,13 +99,13 @@ export function wireList(root, { checkable }) {
     });
   }
 
-  function submitEntry({ del, text, folders, routes = [], priority = 0 }) {
+  function submitEntry({ del, text, folders, routes = [], priority = 0, count = 0 }) {
     // "@card" sends the entry to that card (any number of them); whatever names
     // this card, or no card at all, stays here and follows the rules below.
-    routes.filter((k) => k !== cardKey).forEach((k) => placeEntry(k, { text, folders, priority }));
+    routes.filter((k) => k !== cardKey).forEach((k) => placeEntry(k, { text, folders, priority, count }));
     if (routes.length && !routes.includes(cardKey)) return;
 
-    if (isTimeCard) { if (text) addItem(capFirst(text), "", priority); return; }
+    if (isTimeCard) { if (text) addItem(capFirst(text), "", priority, count); return; }
     if (del) { deleteFolderCommand(del); return; }
 
     const haveFolders = folders && folders.length;
@@ -112,9 +116,9 @@ export function wireList(root, { checkable }) {
 
     const normText = norm(capFirst(text));
     if (haveFolders) {
-      folders.forEach(f => { if (!findDup(f, normText)) addItem(capFirst(text), f, priority); });
+      folders.forEach(f => { if (!findDup(f, normText)) addItem(capFirst(text), f, priority, count); });
     } else if (!findDup("", normText)) {
-      addItem(capFirst(text), "", priority);
+      addItem(capFirst(text), "", priority, count);
     }
   }
 
@@ -160,7 +164,9 @@ export function wireList(root, { checkable }) {
       const parsed = parseItemAndTags(text, { isTimeCard, routes: cardAliases() });
       // Edited down to just "#folder" or "@card" (no text left): keep the original
       // wording and only move it, rather than saving an empty item.
-      const newText = capFirst(parsed.text || "") || original;
+      let newText = capFirst(parsed.text || "") || original;
+      // A bullets card has no checkboxes to count on, so an "x3" typed there stays in the text.
+      if (!checkable && parsed.count >= 2) newText = `${newText} x${parsed.count}`;
       const destFolder = (!isTimeCard && parsed.folders && parsed.folders.length) ? parsed.folders[0] : null;
       // "@card" sends the item to that card (the first one named; naming this
       // card is a no-op), taking the typed #folder along. Otherwise #folder
@@ -174,6 +180,8 @@ export function wireList(root, { checkable }) {
         item.text = newText;
         // A "!" / "!!" typed into the edit sets the priority; none typed leaves it.
         if (!destCard && parsed.priority) item.priority = parsed.priority;
+        // An "x3" typed while editing sets the count ("x1" makes it a plain item again).
+        if (!destCard && checkable && parsed.count) setCount(item, parsed.count);
         if (localFolder !== null && String(item.folder || "") !== String(localFolder)) {
           const normText = norm(newText);
           const dupIdx = items.findIndex(it => it.id !== itemId && !it.done && (it.folder || "") === localFolder && norm(it.text) === normText);
@@ -186,7 +194,7 @@ export function wireList(root, { checkable }) {
           }
         }
       });
-      if (destCard) moveBetweenCards(cardKey, itemId, destCard, { ...(destFolder !== null ? { folder: destFolder } : {}), ...(parsed.priority ? { priority: parsed.priority } : {}) });
+      if (destCard) moveBetweenCards(cardKey, itemId, destCard, { ...(destFolder !== null ? { folder: destFolder } : {}), ...(parsed.priority ? { priority: parsed.priority } : {}), ...(parsed.count ? { count: parsed.count } : {}) });
 
       root.querySelector(`[data-role="edit"]`)?.focus();
     }
@@ -257,14 +265,26 @@ export function wireList(root, { checkable }) {
   // --- Checkbox toggle (checklist only) ---
 
   if (checkable) {
+    // A counter item takes one more tick per click (the last finishes it, a
+    // finished one starts over); shift-click takes one back. The change event
+    // doesn't say whether shift was held, so note it when the press starts.
+    let shiftHeld = false;
+    const noteShift = (e) => { shiftHeld = e.shiftKey; };
+    list.addEventListener("pointerdown", noteShift, true);
+    list.addEventListener("keydown", noteShift, true);
+
     list.addEventListener("change", (e) => {
       const cb = e.target.closest('input[data-role="checkbox"]');
       if (!cb) return;
       const li = cb.closest("li[data-item-id]");
       const itemId = li?.dataset.itemId;
+      const back = shiftHeld;
+      shiftHeld = false;
       state.mutate(cardKey, (card) => {
         const item = (card.items || []).find(it => it.id === itemId);
-        if (item) item.done = cb.checked;
+        if (!item) return;
+        if (isCounter(item)) step(item, back ? -1 : 1);
+        else item.done = cb.checked;
       });
     });
   }

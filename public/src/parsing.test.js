@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalizeFolderPath, displayFolder, parseItemAndTags, parseFolderDelete, parseEntries, expandTargets, regroupByFolder, capFirst, takePriority, sortByPriority } from "./parsing.js";
+import { normalizeFolderPath, displayFolder, parseItemAndTags, parseFolderDelete, parseEntries, expandTargets, regroupByFolder, capFirst, takePriority, takeCount, sortByPriority } from "./parsing.js";
 
 // What a page would build from its cards (cards.js cardAliases): name -> data-key.
 const ROUTES = new Map([["work", "work"], ["home", "home"], ["shopping", "shopping"], ["am", "morning"], ["pm", "evening"]]);
@@ -156,6 +156,27 @@ test("parseItemAndTags: ! / !! is the priority, wherever the item is typed or se
   // not a priority: no result field, text untouched
   assert.deepEqual(p("Ring mum!"), { text: "Ring mum!", folders: [], routes: [] });
   assert.deepEqual(p("Really !!!"), { text: "Really !!!", folders: [], routes: [] });
+});
+
+test("takeCount: a lone x3 / ×3 anywhere, 1 to 20; anything else is text", () => {
+  assert.deepEqual(takeCount("Water the plants x3"), { text: "Water the plants", count: 3 });
+  assert.deepEqual(takeCount("x2 Take a pill"), { text: "Take a pill", count: 2 });
+  assert.deepEqual(takeCount("Stretch \u00d74"), { text: "Stretch", count: 4 });
+  assert.deepEqual(takeCount("Walk X20"), { text: "Walk", count: 20 });
+  assert.deepEqual(takeCount("Mix x1"), { text: "Mix", count: 1 }, "x1 is consumed: it means once, i.e. no counter");
+  for (const s of ["Install x64 build", "Win x86", "Buy 3x milk", "box3", "x0 nothing", "x3a", "Plain"]) {
+    assert.deepEqual(takeCount(s), { text: s, count: 0 }, s);
+  }
+});
+
+test("parseItemAndTags: count and priority together, with routing and folders, in any order", () => {
+  const p = (line, o) => parseItemAndTags(line, { routes: ROUTES, ...o });
+  assert.deepEqual(p("Water plants x3 !! @home #garden"), { text: "Water plants", folders: ["garden"], routes: ["home"], priority: 2, count: 3 });
+  assert.deepEqual(p("Water plants #garden x3"), { text: "Water plants", folders: ["garden"], routes: [], count: 3 });
+  assert.deepEqual(p("Take meds x2", { isTimeCard: true }), { text: "Take meds", folders: [], routes: [], count: 2 });
+  assert.equal(p("Install x64").count, undefined);
+  const r = parseEntries("Water x3; Feed cat", { routes: ROUTES });
+  assert.deepEqual(r.map((e) => e.count || 0), [3, 0]);
 });
 
 test("parseEntries: each entry carries its own priority", () => {

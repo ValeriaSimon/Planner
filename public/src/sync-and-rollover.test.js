@@ -267,6 +267,40 @@ test("priority: carries through Jump to today (advanceDays) as well", () => {
   assert.deepEqual(prio(days[2], "work"), [["Ship it", 2]]);
 });
 
+const counts = (day, key) => day[key].items.map((i) => [i.text, i.count || 0, i.progress || 0, i.done]);
+const counterCard = (...specs) => ({ type: "checklist", smoke: false, items: specs.map(([text, count, progress = 0, done = false]) => ({ text, done, folder: "", ...(count ? { count } : {}), ...(progress ? { progress } : {}) })) });
+
+test("counter: Tomorrow gets what is LEFT, and a single one left is a plain item", () => {
+  const today = { work: counterCard(["Water", 3, 1], ["Pills", 3, 2], ["Run", 3], ["Done one", 3, 0, true], ["Milk"]) };
+  const tomorrow = {};
+  reconcileCarried(today, tomorrow, TIME);
+  assert.deepEqual(counts(tomorrow, "work"), [["Water", 2, 0, false], ["Pills", 0, 0, false], ["Run", 3, 0, false], ["Milk", 0, 0, false]]);
+  assert.equal(reconcileCarried(today, tomorrow, TIME), false, "stable on a second run");
+});
+
+test("counter: more ticks on Today lower Tomorrow's count; Tomorrow's own count survives while Today is unchanged", () => {
+  const today = { work: counterCard(["Water", 5, 1]) };
+  const tomorrow = {};
+  reconcileCarried(today, tomorrow, TIME);
+  assert.equal(tomorrow.work.items[0].count, 4);
+  today.work.items[0].progress = 3;                       // two more ticked on Today
+  reconcileCarried(today, tomorrow, TIME);
+  assert.equal(tomorrow.work.items[0].count, 2);
+  tomorrow.work.items[0].count = 6;                       // raised while planning Tomorrow
+  assert.equal(reconcileCarried(today, tomorrow, TIME), false, "nothing overwritten");
+  assert.equal(tomorrow.work.items[0].count, 6);
+  today.work.items[0].progress = 4;                       // but a new tick on Today wins: one left
+  reconcileCarried(today, tomorrow, TIME);
+  assert.equal(tomorrow.work.items[0].count, undefined, "one left carries as a plain item");
+});
+
+test("counter: priority and count carry together; Jump to today chains the remainder", () => {
+  const today = { work: withPrio(counterCard(["Water", 4, 1]), 2) };
+  const days = [today, {}, {}];
+  advanceDays(days, TIME);
+  assert.deepEqual(days[2].work.items.map((i) => [i.count, i.priority]), [[3, 2]]);
+});
+
 test("mergeFolderOrder: Today's order wins when it changed (or was never carried); Tomorrow-only folders stay after", () => {
   assert.deepEqual(mergeFolderOrder(["a", "b"], ["x", "b"], undefined), ["a", "b", "x"]);
   assert.deepEqual(mergeFolderOrder(["b", "a"], ["a", "x", "b"], ["a", "b"]), ["b", "a", "x"]);

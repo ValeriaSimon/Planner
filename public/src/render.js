@@ -5,6 +5,7 @@
 import { TIME_KEYS, getCard, getCardFolders, getBulletItems, getFolderCollapsed, ensureIds } from "./state.js";
 import { displayFolder, sortByPriority } from "./parsing.js";
 import { el, svgCheck } from "./dom.js";
+import { isCounter, progressOf } from "./counter.js";
 
 export function renderCard(root) {
   if (!root) return;
@@ -123,7 +124,9 @@ function buildRow(item, { checkable, cardKey, folder }) {
   const handle = el("span", "ml-1 cursor-grab select-none text-accents/60 leading-7", "⋮⋮");
   handle.setAttribute("data-handle", "1");
 
-  const labelEl = el("span", "flex-1 text-accents font-bold tracking-wide text-xl font-sec", item.text);
+  // top-1: Borel's letters sit about 4px high in their line box, so without the nudge
+  // the text reads higher than the checkbox and buttons, which are centred on it.
+  const labelEl = el("span", "relative top-1 flex-1 text-accents font-bold tracking-wide text-xl font-sec", item.text);
   labelEl.setAttribute("data-role", "label");
 
   const edit = el("button", "-mt-0.5 px-2 py-1 rounded-md text-accents/80 hover:text-white hover:bg-neutral transition-colors", "✎");
@@ -156,10 +159,25 @@ function buildRow(item, { checkable, cardKey, folder }) {
     icon.classList.toggle("opacity-100", !!item.done);
     boxWrap.append(box, icon);
 
+    // A counter item ("Water x3") shows how far along it is: the box fills from
+    // the bottom as times are done, and "1/3" sits after the text.
+    let tally = null;
+    if (isCounter(item)) {
+      const done = progressOf(item);
+      if (done > 0 && !item.done) {
+        const fill = el("span", "absolute bottom-0.5 left-0.5 right-0.5 rounded-b-sm bg-main/40 pointer-events-none");
+        fill.style.height = `${Math.round((done / item.count) * 16)}px`;
+        boxWrap.append(fill);
+      }
+      row.title = `${done}/${item.count} done: click to tick one, shift-click to undo one`;
+      tally = el("span", "shrink-0 leading-7 text-sm font-bold text-main tabular-nums", `${done}/${item.count}`);
+      tally.setAttribute("data-role", "tally");
+    }
+
     labelEl.classList.toggle("line-through", !!item.done);
 
     row.append(cb, boxWrap, labelEl);
-    li.append(handle, row, buildPriorityMarker(item), edit, del);
+    li.append(handle, row, ...(tally ? [tally] : []), buildPriorityMarker(item), edit, del);
 
     if (!TIME_KEYS.includes(cardKey) && item.done) li.classList.add("opacity-30");
   } else {

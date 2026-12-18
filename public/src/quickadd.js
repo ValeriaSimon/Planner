@@ -38,7 +38,7 @@ export function wireQuickAdd() {
     const where = [];
     entries.forEach((en) => {
       expandTargets(en, null, TIME_KEYS).forEach(({ cardKey, folder }) => {
-        const n = placeEntry(cardKey, { text: en.text, folders: folder ? [folder] : [], priority: en.priority });
+        const n = placeEntry(cardKey, { text: en.text, folders: folder ? [folder] : [], priority: en.priority, count: en.count });
         if (!en.text) { folders++; where.push(label(cardKey, folder)); }
         else if (n) { added += n; where.push(label(cardKey, folder)); }
         else dup++;

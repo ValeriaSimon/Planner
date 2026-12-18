@@ -5,6 +5,7 @@
 
 import * as state from "./state.js";
 import { norm, capFirst, normalizeFolderPath, displayFolder, expandTargets } from "./parsing.js";
+import { setCount, remainingCount } from "./counter.js";
 
 export function cardKind(cardKey) {
   if (document.querySelector(`[data-bullets][data-key="${cardKey}"]`)) return "bullets";
@@ -62,11 +63,20 @@ function insertAt(items, entry, { beforeId, afterId }) {
 // Add an item to a card. Time cards have no folders, so the folder is dropped
 // there. Returns "added", "duplicate" (skipDuplicate and an open item with the
 // same text and folder is already there; nothing was added) or false (no such
-// card on this page).
-export function placeItem(cardKey, { text, folder = "", done = false, priority = 0 }, { skipDuplicate = false, beforeId = null, afterId = null } = {}) {
+// card on this page). `count` / `progress` make it a counter item (counter.js);
+// a bullets card has no checkboxes, so what is left to do goes into its text
+// instead ("Water x2"), and nothing typed is lost.
+export function placeItem(cardKey, { text, folder = "", done = false, priority = 0, count = 0, progress = 0 }, { skipDuplicate = false, beforeId = null, afterId = null } = {}) {
   const kind = cardKind(cardKey);
   if (!kind) return false;
   const extra = priority ? { priority } : {};
+  if (kind === "bullets") {
+    const left = remainingCount({ count, progress, done });
+    if (left) text = `${text} x${left}`;
+  } else if (count >= 2) {
+    extra.count = count;
+    if (progress > 0 && !done) extra.progress = progress;
+  }
   const f = state.TIME_KEYS.includes(cardKey) ? "" : (folder || "");
   const n = norm(text);
   const isDup = (it) => !it.done && (it.folder || "") === f && norm(it.text) === n;
@@ -87,11 +97,11 @@ export function placeItem(cardKey, { text, folder = "", done = false, priority =
   return "added";
 }
 
-// Put one typed entry ({ text, folders, priority }) into a card: the text once per folder
+// Put one typed entry ({ text, folders, priority, count }) into a card: the text once per folder
 // (or once, unfiled), skipping an open duplicate (time cards allow repeats). With
 // no text it just creates the folders, which only checklist cards keep when empty.
 // Returns how many items were added.
-export function placeEntry(cardKey, { text, folders = [], priority = 0 }) {
+export function placeEntry(cardKey, { text, folders = [], priority = 0, count = 0 }) {
   const isTime = state.TIME_KEYS.includes(cardKey);
   if (!text) {
     if (!isTime && folders.length && cardKind(cardKey) === "checklist") {
@@ -101,7 +111,7 @@ export function placeEntry(cardKey, { text, folders = [], priority = 0 }) {
   }
   let added = 0;
   for (const { folder } of expandTargets({ folders }, cardKey, state.TIME_KEYS)) {
-    if (placeItem(cardKey, { text: capFirst(text), folder, priority }, { skipDuplicate: !isTime }) === "added") added++;
+    if (placeItem(cardKey, { text: capFirst(text), folder, priority, count }, { skipDuplicate: !isTime }) === "added") added++;
   }
   return added;
 }
@@ -117,10 +127,11 @@ function removeItem(cardKey, kind, itemId) {
 
 // Move an item from one card to another: add it to the target first (so a failure
 // can't lose it), then remove it from the source. Keeps its folder and checked
-// state and priority unless `folder` / `priority` say otherwise; `beforeId` / `afterId` pick the position
+// state, priority and count (with its progress) unless `folder` / `priority` /
+// `count` say otherwise; `beforeId` / `afterId` pick the position
 // in the target. If the target already has the same open item the move just
 // removes this copy. Returns true if the item left its card.
-export function moveBetweenCards(fromKey, itemId, toKey, { folder, priority, beforeId, afterId } = {}) {
+export function moveBetweenCards(fromKey, itemId, toKey, { folder, priority, count, beforeId, afterId } = {}) {
   if (!fromKey || !toKey || fromKey === toKey) return false;
   const fromKind = cardKind(fromKey);
   if (!fromKind || !cardKind(toKey)) return false;
@@ -128,9 +139,11 @@ export function moveBetweenCards(fromKey, itemId, toKey, { folder, priority, bef
   const item = itemsOf(fromKey, fromKind).find((it) => it.id === itemId);
   if (!item) return false;
 
+  const moved = { ...item };
+  if (count !== undefined) setCount(moved, count);
   const placed = placeItem(
     toKey,
-    { text: item.text, done: !!item.done, folder: folder ?? (item.folder || ""), priority: priority ?? (item.priority || 0) },
+    { text: item.text, done: !!moved.done, folder: folder ?? (item.folder || ""), priority: priority ?? (item.priority || 0), count: moved.count || 0, progress: moved.progress || 0 },
     { skipDuplicate: true, beforeId, afterId },
   );
   if (!placed) return false;

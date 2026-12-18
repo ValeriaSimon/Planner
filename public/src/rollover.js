@@ -5,6 +5,7 @@
 // on the new day.) Pure data in, data out: no DOM, no storage, unit-testable.
 
 import { norm } from "./parsing.js";
+import { remainingCount } from "./counter.js";
 
 export const FOLDER_HEADERS_KEY = "__folderHeaders";
 
@@ -24,6 +25,7 @@ function itemsEqual(a = [], b = []) {
     if (!!ax.done !== !!bx.done) return false;
     if (String(ax.folder || "") !== String(bx.folder || "")) return false;
     if ((ax.priority || 0) !== (bx.priority || 0)) return false;
+    if ((ax.count || 0) !== (bx.count || 0) || (ax.progress || 0) !== (bx.progress || 0)) return false;
   }
   return true;
 }
@@ -53,6 +55,18 @@ export function mergeFolderOrder(today, own, lastCarried) {
     : [...own, ...today.filter((f) => !own.includes(f))];
 }
 
+// What a carried copy takes from its Today item besides its text and folder. For
+// each, `today` reads the value (0 = none) and `meta` is where Tomorrow remembers
+// what Today had at the last carry, per card as "carryKey|value" strings, to tell
+// a change made on Today from one made on Tomorrow's copy.
+//   priority  the item's priority
+//   count     what is left of a counter item ("Water x3" with one done carries
+//             as a counter of 2; with two done, as a plain item)
+const CARRIED_PROPS = [
+  { prop: "priority", meta: "__carriedPriority", today: (it) => it.priority || 0 },
+  { prop: "count", meta: "__carriedCount", today: (it) => remainingCount(it) },
+];
+
 // Make `tomorrowData` reflect `todayData`'s unfinished items, mutating it in
 // place. Returns true if anything changed.
 //
@@ -64,10 +78,10 @@ export function mergeFolderOrder(today, own, lastCarried) {
 // (`timeKeys`) never carry. Registered (possibly empty) folder headers are
 // carried too, so a folder you created and haven't filled yet survives, and so
 // does a reordering of them (see mergeFolderOrder; the order Today had when it
-// was last carried is kept in Tomorrow's __carriedFolders). An item's priority
-// carries too: Today's wins when it changed since the last carry, otherwise a
-// priority set on Tomorrow's copy is kept (__carriedPriority is the snapshot of
-// what Today had, as "carryKey|level" per card).
+// was last carried is kept in Tomorrow's __carriedFolders). An item's priority and
+// the remaining count of a counter item carry too (CARRIED_PROPS): Today's wins
+// when it changed since the last carry, otherwise a value set on Tomorrow's copy is
+// kept.
 export function reconcileCarried(todayData, tomorrowData, timeKeys = []) {
   const prevCarriedMeta = tomorrowData.__carried || {};
   const newCarriedMeta = {};
@@ -78,8 +92,8 @@ export function reconcileCarried(todayData, tomorrowData, timeKeys = []) {
   let headersChanged = false;
   const prevFolderSnap = tomorrowData.__carriedFolders || {};
   const newFolderSnap = {};
-  const prevPrioSnap = tomorrowData.__carriedPriority || {};
-  const newPrioSnap = {};
+  const prevSnaps = CARRIED_PROPS.map((p) => tomorrowData[p.meta] || {});
+  const newSnaps = CARRIED_PROPS.map(() => ({}));
 
   const keys = Object.keys(todayData).filter((k) => !timeKeys.includes(k));
 
@@ -102,7 +116,7 @@ export function reconcileCarried(todayData, tomorrowData, timeKeys = []) {
     entry.items.forEach((it) => {
       if (!it.done) {
         const k = carryKeyOf(it);
-        if (k !== "@") carryMap.set(k, { text: it.text, folder: String(it.folder || ""), priority: it.priority || 0 });
+        if (k !== "@") carryMap.set(k, { text: it.text, folder: String(it.folder || ""), values: CARRIED_PROPS.map((p) => p.today(it)) });
       }
     });
     newCarriedMeta[key] = Array.from(carryMap.keys());
@@ -122,24 +136,29 @@ export function reconcileCarried(todayData, tomorrowData, timeKeys = []) {
     const native = existing.filter((it) => !prevSet.has(carryKeyOf(it)));
     const nativeTextSet = new Set(native.map((it) => norm(it.text)));
 
-    // What Today's priorities were when last carried, and Tomorrow's current copies.
-    const prevPrio = new Map((prevPrioSnap[key] || []).map((s) => [s.slice(0, s.lastIndexOf("|")), Number(s.slice(s.lastIndexOf("|") + 1))]));
+    // What Today had at the last carry, and Tomorrow's current copies, per property.
+    const prevVals = prevSnaps.map((snap) => new Map((snap[key] || []).map((s) => [s.slice(0, s.lastIndexOf("|")), Number(s.slice(s.lastIndexOf("|") + 1))])));
     const mine = new Map(existing.filter((it) => prevSet.has(carryKeyOf(it))).map((it) => [carryKeyOf(it), it]));
-    const prioSnap = [];
+    const snaps = CARRIED_PROPS.map(() => []);
 
     const newCarriedItems = [];
-    carryMap.forEach(({ text, folder, priority }, composite) => {
+    carryMap.forEach(({ text, folder, values }, composite) => {
       const n = norm(text);
-      if (priority) prioSnap.push(`${composite}|${priority}`);
+      values.forEach((v, i) => { if (v) snaps[i].push(`${composite}|${v}`); });
       const editedPrevCarriedPresent = prevTextSet.has(n) && nativeTextSet.has(n);
       const exactNative = native.some((it) => carryKeyOf(it) === composite);
       if (!editedPrevCarriedPresent && !exactNative) {
         const copy = mine.get(composite);
-        const level = copy && (prevPrio.get(composite) || 0) === priority ? (copy.priority || 0) : priority;
-        newCarriedItems.push(level ? { text, done: false, folder, priority: level } : { text, done: false, folder });
+        const item = { text, done: false, folder };
+        values.forEach((v, i) => {
+          const { prop } = CARRIED_PROPS[i];
+          const value = copy && (prevVals[i].get(composite) || 0) === v ? (copy[prop] || 0) : v;
+          if (value) item[prop] = value;
+        });
+        newCarriedItems.push(item);
       }
     });
-    if (prioSnap.length) newPrioSnap[key] = prioSnap;
+    snaps.forEach((s, i) => { if (s.length) newSnaps[i][key] = s; });
 
     const nextItems = [...newCarriedItems, ...native];
     if (!itemsEqual(existing, nextItems)) {
@@ -152,10 +171,10 @@ export function reconcileCarried(todayData, tomorrowData, timeKeys = []) {
   if (headersChanged) tomorrowData[FOLDER_HEADERS_KEY] = tomHeaders;
 
   if (changed || headersChanged || !carriedMetaEqual(tomorrowData.__carried || {}, newCarriedMeta)
-      || !carriedMetaEqual(prevFolderSnap, newFolderSnap) || !carriedMetaEqual(prevPrioSnap, newPrioSnap)) {
+      || !carriedMetaEqual(prevFolderSnap, newFolderSnap) || CARRIED_PROPS.some((p, i) => !carriedMetaEqual(prevSnaps[i], newSnaps[i]))) {
     tomorrowData.__carried = newCarriedMeta;
     tomorrowData.__carriedFolders = newFolderSnap;
-    tomorrowData.__carriedPriority = newPrioSnap;
+    CARRIED_PROPS.forEach((p, i) => { tomorrowData[p.meta] = newSnaps[i]; });
     tomorrowData.__lastModified = Date.now();
     return true;
   }
