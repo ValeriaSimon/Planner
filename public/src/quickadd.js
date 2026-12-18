@@ -8,12 +8,15 @@ import { parseEntries, expandTargets, displayFolder } from "./parsing.js";
 import { cardAliases, cardChoices, placeEntry } from "./cards.js";
 import { TIME_KEYS } from "./state.js";
 import { el } from "./dom.js";
+import { wireFolderComplete } from "./autocomplete.js";
 
 export function wireQuickAdd() {
   const form = document.querySelector("[data-quickadd]");
   const input = form?.querySelector("[data-quickadd-input]");
   const msg = form?.querySelector("[data-quickadd-msg]");
   if (!form || !input || !msg) return;
+
+  wireFolderComplete(input);
 
   let clearTimer = null;
 

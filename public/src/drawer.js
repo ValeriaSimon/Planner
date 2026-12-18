@@ -2,6 +2,7 @@
 // target date. Lands via state.mutate()/mutateBullets() directly rather than
 // reaching into card internals.
 
+import { wireFolderComplete } from "./autocomplete.js";
 import { DRAWER_KEY, loadJSON, saveJSON, getPlannerDate, ymd } from "./storage.js";
 import * as state from "./state.js";
 import { parseEntries, expandTargets, displayFolder, capFirst } from "./parsing.js";
@@ -113,6 +114,7 @@ export function wireDrawerModal() {
   const form = overlay.querySelector("[data-drawer-form]");
   const textIn = overlay.querySelector("[data-drawer-text]");
   const dateIn = overlay.querySelector("[data-drawer-date]");
+  wireFolderComplete(textIn);
   const errorEl = overlay.querySelector("[data-drawer-error]");
   const repeatToggle = overlay.querySelector("[data-drawer-repeat-toggle]");
   const repeatSelect = overlay.querySelector("[data-drawer-repeat-select]");

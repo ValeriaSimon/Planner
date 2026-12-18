@@ -10,6 +10,7 @@ import { renderCard, holdRowOrder, releaseRowOrder } from "./render.js";
 import { makeSortable, makeCardDropTarget } from "./dragdrop.js";
 import { moveBetweenCards, cardAliases, placeEntry } from "./cards.js";
 import { isCounter, step, setCount } from "./counter.js";
+import { wireFolderComplete } from "./autocomplete.js";
 
 export function wireList(root, { checkable }) {
   if (root.__wiredList) return;
@@ -22,6 +23,7 @@ export function wireList(root, { checkable }) {
   if (!cardKey || !form || !input || !list) return;
 
   const isTimeCard = state.TIME_KEYS.includes(cardKey);
+  wireFolderComplete(input, { here: cardKey });
   if (checkable) state.registerChecklistCard(cardKey);
   else state.registerBulletCard(cardKey);
 
