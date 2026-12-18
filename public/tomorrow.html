@@ -331,37 +331,6 @@
                             <ul class="mt-4 rounded-lg bg-white" data-checklist-list></ul>
                         </div>
                         <div class="bg-white mt-24 p-8 outline-4 outline-accents rounded-lg relative" data-checklist
-                            data-key="planner">
-                            <i class="fa-solid fa-calendar-check text-7xl text-main absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2"
-                                aria-hidden="true"></i>
-                            <div class="flex justify-between">
-                                <h3
-                                    class="text-4xl font-main font-bold text-main underline underline-offset-4 mb-4 mt-5 tracking-widest">
-                                    Planner</h3>
-                                <div class="mb-12">
-                                    <button type="button">
-                                        <i
-                                            class="fa-solid fa-caret-up collapseCardCaret text-neutral scale-250 hover:cursor-pointer"></i>
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="mt-8">
-                                <form class="flex justify-between" data-checklist-form>
-                                    <div class="flex flex-col">
-                                        <input type="text" data-checklist-input class="text-accents leading-loose font-bold tracking-wide text-xl font-sec
-                                            focus:outline-none caret-accents" autocomplete="off" />
-                                        <hr class="-mt-3 border-b-3 border-main rounded-lg" />
-                                    </div>
-                                    <button type="submit" class="shadow-2xl rounded-lg bg-main px-4 py-2 font-medium text-white
-                                           hover:bg-neutral transition-colors duration-300">
-                                        Add
-                                    </button>
-                                </form>
-                            </div>
-
-                            <ul class="mt-4 rounded-lg bg-white" data-checklist-list></ul>
-                        </div>
-                        <div class="bg-white mt-24 p-8 outline-4 outline-accents rounded-lg relative" data-checklist
                             data-key="home">
                             <img src="images/house.png" alt="House Image"
                                 class="absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2 h-24" />
@@ -557,6 +526,44 @@
             <!-- PIC GOES HERE!-->
         </section>
 
+    </div>
+
+    <!-- Planner popup: to-dos about the planner app itself, kept out of the workspace until wanted -->
+    <button type="button" data-planner-open title="Planner to-dos" aria-label="Open Planner to-dos"
+        class="fixed bottom-3 left-3 z-40 flex items-center justify-center w-11 h-11 rounded-full bg-main text-white shadow-xl hover:bg-neutral transition-colors hover:cursor-pointer">
+        <i class="fa-solid fa-calendar-check text-xl" aria-hidden="true"></i>
+    </button>
+    <div data-planner-overlay role="dialog" aria-modal="true" aria-label="Planner to-dos"
+        class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-6">
+        <div class="bg-neutral w-full max-w-xl max-h-[85vh] overflow-y-auto rounded-xl p-8 relative">
+            <button type="button" data-planner-close class="absolute top-4 right-4 text-white text-2xl leading-none"
+                aria-label="Close Planner">&times;</button>
+
+            <div class="bg-white p-8 outline-4 outline-accents rounded-lg relative" data-checklist
+                data-key="planner" data-no-collapse>
+                <div class="flex items-center gap-4">
+                    <i class="fa-solid fa-calendar-check text-4xl text-main mt-1" aria-hidden="true"></i>
+                    <h3
+                        class="text-4xl font-main font-bold text-main underline underline-offset-4 mb-4 mt-5 tracking-widest">
+                        Planner</h3>
+                </div>
+                <div class="mt-8">
+                    <form class="flex justify-between" data-checklist-form>
+                        <div class="flex flex-col">
+                            <input type="text" data-checklist-input class="text-accents leading-loose font-bold tracking-wide text-xl font-sec
+                                focus:outline-none caret-accents" autocomplete="off" />
+                            <hr class="-mt-3 border-b-3 border-main rounded-lg" />
+                        </div>
+                        <button type="submit" class="shadow-2xl rounded-lg bg-main px-4 py-2 font-medium text-white
+                               hover:bg-neutral transition-colors duration-300">
+                            Add
+                        </button>
+                    </form>
+                </div>
+
+                <ul class="mt-4 rounded-lg bg-white" data-checklist-list></ul>
+            </div>
+        </div>
     </div>
 
     <script type="module" src="/src/pages/tomorrow.js"></script>

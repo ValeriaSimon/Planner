@@ -8,7 +8,8 @@
 
 let dragSrc = null;
 let dragFromKey = "";
-let hotCard = null; // the card currently highlighted as a drop target
+let hotCard = null; // the element currently highlighted as a drop target
+let hotClasses = [];
 
 const HOT = ["ring-8", "ring-main"]; // 8px: cards already have a 4px outline that would hide a 4px ring
 
@@ -22,7 +23,12 @@ function endDrag() {
   dragSrc?.classList.remove("opacity-50");
   dragSrc = null;
   dragFromKey = "";
-  if (hotCard) { hotCard.classList.remove(...HOT); hotCard = null; }
+  clearHot();
+}
+
+function clearHot() {
+  if (hotCard) hotCard.classList.remove(...hotClasses);
+  hotCard = null;
 }
 
 export function makeSortable(listEl, { onReorder }) {
@@ -84,12 +90,14 @@ export function makeSortable(listEl, { onReorder }) {
   listEl.addEventListener("dragend", endDrag);
 }
 
-// Make a whole card accept items dragged from a different card.
+// Make a whole card (or any element, such as a button standing in for a hidden
+// card) accept items dragged from a different card. `hot` overrides the classes
+// used to highlight it while an item hovers.
 // onDrop(fromCardKey, itemId, target) where target is {} (dropped on empty card
 // space: keep the item's own folder, append) or { folder, beforeId | afterId }
 // (dropped on a row: take that row's folder and sit next to it) or { folder }
 // (dropped on a folder header).
-export function makeCardDropTarget(rootEl, cardKey, { onDrop }) {
+export function makeCardDropTarget(rootEl, cardKey, { onDrop, hot = HOT }) {
   const foreign = () => !!dragSrc && !!dragFromKey && dragFromKey !== cardKey;
 
   rootEl.addEventListener("dragover", (e) => {
@@ -97,17 +105,15 @@ export function makeCardDropTarget(rootEl, cardKey, { onDrop }) {
     e.preventDefault();
     e.dataTransfer.dropEffect = "move";
     if (hotCard !== rootEl) {
-      if (hotCard) hotCard.classList.remove(...HOT);
-      rootEl.classList.add(...HOT);
+      clearHot();
+      rootEl.classList.add(...hot);
       hotCard = rootEl;
+      hotClasses = hot;
     }
   });
 
   rootEl.addEventListener("dragleave", (e) => {
-    if (hotCard === rootEl && !rootEl.contains(e.relatedTarget)) {
-      rootEl.classList.remove(...HOT);
-      hotCard = null;
-    }
+    if (hotCard === rootEl && !rootEl.contains(e.relatedTarget)) clearHot();
   });
 
   rootEl.addEventListener("drop", (e) => {

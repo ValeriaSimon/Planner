@@ -43,6 +43,9 @@ function applyCollapsedUI(cardKey, collapsed) {
     document.querySelector(`[data-checklist][data-key="${cardKey}"]`) ||
     document.querySelector(`[data-bullets][data-key="${cardKey}"]`);
   if (!card) return;
+  // A card marked data-no-collapse (the Planner popup, which has no caret to undo
+  // it) is never collapsed, even if a collapsed state was saved for it earlier.
+  if (card.hasAttribute("data-no-collapse")) collapsed = false;
 
   if (collapsed) card.setAttribute("data-collapsed", "1");
   else card.removeAttribute("data-collapsed");
