@@ -14,7 +14,7 @@ globalThis.localStorage = {
 const storage = await import("./storage.js");
 const { createLedger, WHOLE } = await import("./sync-ledger.js");
 const { reconcileCarried, advanceDays, mergeFolderOrder } = await import("./rollover.js");
-const { fastForwardTargetDate } = await import("./drawer.js");
+const { fastForwardTargetDate } = await import("./box.js");
 const { deriveSyncState } = await import("./sync-status.js");
 
 const TIME = ["morning", "daytime", "evening"];
@@ -365,7 +365,7 @@ test("advanceDays: an item finished partway through the gap doesn't reach the ta
   assert.deepEqual(texts(target, "work"), ["B"]);
 });
 
-// ---------------------------------------------------------------- drawer recurrence
+// ---------------------------------------------------------------- box recurrence
 
 test("monthly recurrence keeps its day-of-month instead of drifting (Jan 31 -> Feb 28 -> Mar 31)", () => {
   assert.equal(fastForwardTargetDate("2027-01-31", "monthly", "2027-01-31", 31), "2027-02-28");

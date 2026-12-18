@@ -3,15 +3,15 @@
 // reaching into card internals.
 
 import { wireFolderComplete } from "./autocomplete.js";
-import { DRAWER_KEY, loadJSON, saveJSON, getPlannerDate, ymd } from "./storage.js";
+import { BOX_KEY, loadJSON, saveJSON, getPlannerDate, ymd } from "./storage.js";
 import * as state from "./state.js";
 import { parseEntries, expandTargets, displayFolder, capFirst } from "./parsing.js";
 import { el } from "./dom.js";
 import { placeItem, cardAliases } from "./cards.js";
 
-function readDrawer() { return loadJSON(DRAWER_KEY, []); }
-function writeDrawer(items) { saveJSON(DRAWER_KEY, items); }
-function drawerId() { return `drw-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`; }
+function readBox() { return loadJSON(BOX_KEY, []); }
+function writeBox(items) { saveJSON(BOX_KEY, items); }
+function boxId() { return `drw-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`; }
 
 // Month/year steps keep the ORIGINAL day-of-month, clamped to the length of the
 // month they land in. Plain setMonth() overflows instead (Jan 31 + 1 month =
@@ -42,7 +42,7 @@ export function fastForwardTargetDate(targetDate, repeat, ds, anchorDay) {
 
 // Returns false if neither a checklist nor bullets card with this key exists
 // (e.g. a stale cardKey from a past HTML edit) — the item is left in the
-// drawer to retry on the next load.
+// box to retry on the next load.
 function landItem(item) {
   return !!placeItem(item.cardKey, { text: item.text, folder: item.folder, priority: item.priority, count: item.count });
 }
@@ -50,8 +50,8 @@ function landItem(item) {
 // On-or-before catch-up: an item lands the first time today's date reaches or
 // passes its target date. Non-recurring items are dropped once landed;
 // recurring items stay, fast-forwarded past today.
-export function processDrawerForDate(ds) {
-  const items = readDrawer();
+export function processBoxForDate(ds) {
+  const items = readBox();
   if (!items.length) return;
   const remaining = [];
   let changed = false;
@@ -66,27 +66,27 @@ export function processDrawerForDate(ds) {
       remaining.push(item);
     }
   });
-  if (changed) writeDrawer(remaining);
+  if (changed) writeBox(remaining);
 }
 
-export function refreshDrawerBadge() {
-  const n = readDrawer().length;
-  document.querySelectorAll("[data-drawer-badge]").forEach(b => { b.textContent = String(n); });
+export function refreshBoxBadge() {
+  const n = readBox().length;
+  document.querySelectorAll("[data-box-badge]").forEach(b => { b.textContent = String(n); });
 }
 
-// Live-sync the drawer badge/list when the partner's device changes it remotely.
-export function handleDrawerRemoteChange() {
-  refreshDrawerBadge();
-  const overlay = document.querySelector("[data-drawer-overlay]");
+// Live-sync the box badge/list when the partner's device changes it remotely.
+export function handleBoxRemoteChange() {
+  refreshBoxBadge();
+  const overlay = document.querySelector("[data-box-overlay]");
   if (overlay && !overlay.classList.contains("hidden")) {
-    renderDrawerList(overlay.querySelector("[data-drawer-list]"));
+    renderBoxList(overlay.querySelector("[data-box-list]"));
   }
 }
 
-function renderDrawerList(list) {
+function renderBoxList(list) {
   if (!list) return;
   list.innerHTML = "";
-  const items = readDrawer().slice().sort((a, b) => a.targetDate < b.targetDate ? -1 : a.targetDate > b.targetDate ? 1 : 0);
+  const items = readBox().slice().sort((a, b) => a.targetDate < b.targetDate ? -1 : a.targetDate > b.targetDate ? 1 : 0);
   items.forEach(item => {
     const li = el("li", "flex justify-between items-center gap-3");
     const left = el("div", "flex flex-col");
@@ -98,33 +98,33 @@ function renderDrawerList(list) {
     del.type = "button";
     del.appendChild(el("i", "fa-solid fa-trash"));
     del.addEventListener("click", () => {
-      writeDrawer(readDrawer().filter(it => it.id !== item.id));
-      renderDrawerList(list);
-      refreshDrawerBadge();
+      writeBox(readBox().filter(it => it.id !== item.id));
+      renderBoxList(list);
+      refreshBoxBadge();
     });
     li.append(left, del);
     list.appendChild(li);
   });
 }
 
-export function wireDrawerModal() {
-  const overlay = document.querySelector("[data-drawer-overlay]");
+export function wireBoxModal() {
+  const overlay = document.querySelector("[data-box-overlay]");
   if (!overlay) return;
 
-  const form = overlay.querySelector("[data-drawer-form]");
-  const textIn = overlay.querySelector("[data-drawer-text]");
-  const dateIn = overlay.querySelector("[data-drawer-date]");
+  const form = overlay.querySelector("[data-box-form]");
+  const textIn = overlay.querySelector("[data-box-text]");
+  const dateIn = overlay.querySelector("[data-box-date]");
   wireFolderComplete(textIn);
-  const errorEl = overlay.querySelector("[data-drawer-error]");
-  const repeatToggle = overlay.querySelector("[data-drawer-repeat-toggle]");
-  const repeatSelect = overlay.querySelector("[data-drawer-repeat-select]");
-  const list = overlay.querySelector("[data-drawer-list]");
+  const errorEl = overlay.querySelector("[data-box-error]");
+  const repeatToggle = overlay.querySelector("[data-box-repeat-toggle]");
+  const repeatSelect = overlay.querySelector("[data-box-repeat-select]");
+  const list = overlay.querySelector("[data-box-list]");
 
-  function openOverlay() { renderDrawerList(list); overlay.classList.remove("hidden"); textIn?.focus(); }
+  function openOverlay() { renderBoxList(list); overlay.classList.remove("hidden"); textIn?.focus(); }
   function closeOverlay() { overlay.classList.add("hidden"); }
 
   overlay.addEventListener("click", (e) => {
-    if (e.target === overlay || e.target.closest("[data-drawer-close]")) closeOverlay();
+    if (e.target === overlay || e.target.closest("[data-box-close]")) closeOverlay();
   });
 
   repeatToggle?.addEventListener("change", () => {
@@ -158,7 +158,7 @@ export function wireDrawerModal() {
 
     const createdAt = new Date().toISOString();
     const fresh = entries.flatMap((en) => expandTargets(en, null, state.TIME_KEYS).map(({ cardKey, folder }) => ({
-      id: drawerId(), rawText: raw, text: capFirst(en.text), cardKey, folder,
+      id: boxId(), rawText: raw, text: capFirst(en.text), cardKey, folder,
       ...(en.priority ? { priority: en.priority } : {}),
       ...(en.count >= 2 ? { count: en.count } : {}),
       targetDate, anchorDay: Number(targetDate.slice(8, 10)), targetTime: null,
@@ -166,18 +166,18 @@ export function wireDrawerModal() {
       lastLandedDate: null,
       createdAt,
     })));
-    writeDrawer([...readDrawer(), ...fresh]);
+    writeBox([...readBox(), ...fresh]);
 
     form.reset();
     repeatSelect?.classList.add("hidden");
-    processDrawerForDate(ymd(getPlannerDate(state.getOffset())));
-    renderDrawerList(list);
-    refreshDrawerBadge();
+    processBoxForDate(ymd(getPlannerDate(state.getOffset())));
+    renderBoxList(list);
+    refreshBoxBadge();
   });
 
-  document.querySelectorAll("[data-drawer-open-list]").forEach(trigger => {
+  document.querySelectorAll("[data-box-open-list]").forEach(trigger => {
     trigger.addEventListener("click", openOverlay);
   });
 
-  refreshDrawerBadge();
+  refreshBoxBadge();
 }

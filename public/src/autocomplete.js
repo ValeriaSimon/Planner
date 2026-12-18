@@ -1,12 +1,12 @@
 // "#folder" autocomplete for every box an item is typed into (a card's input, quick
-// add, the drawer). Type "#" and the folders that already exist are offered; keep
+// add, the box). Type "#" and the folders that already exist are offered; keep
 // typing to narrow them. Tab takes the top (or the highlighted) one, the arrow keys
 // move the highlight, Enter takes it only after you've arrowed to it (so Enter still
 // just adds the item), Esc or clicking away closes the list.
 //
 // Which folders: those of the card the line is going to. That's the card named with
 // "@card" in the line, else `here` (the card being typed in), else, for the boxes
-// that aren't in a card (quick add, drawer), the folders of every card.
+// that aren't in a card (quick add, box), the folders of every card.
 
 import * as state from "./state.js";
 import { cardKind, cardAliases, cardChoices } from "./cards.js";

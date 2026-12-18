@@ -23,17 +23,41 @@
     </div>
 
     <header class="top">
-      <h1 id="greeting">Good morning!</h1>
-      <h2 class="date">Planning for <span id="today"></span></h2>
-      <!-- Quick add: "Call the plumber @home #repairs" (@card routes, #folder files) -->
-      <form data-quickadd class="qa">
-        <input type="text" data-quickadd-input autocomplete="off" aria-label="Quick add an item"
-          placeholder="Quick add: Call the plumber @home #repairs" />
-        <div data-quickadd-msg aria-live="polite"></div>
-      </form>
-      <div class="actions">
-        <a href="./tomorrow.html" class="pill gold">Plan tomorrow...</a>
-        <button type="button" data-action="endday" id="endday" class="pill gold">End day!</button>
+      <div class="top-left">
+        <h1 id="greeting">Good morning!</h1>
+        <h2 class="date">Planning for <span id="today"></span></h2>
+        <!-- Quick add: "Call the plumber @home #repairs" (@card routes, #folder files) -->
+        <form data-quickadd class="qa">
+          <input type="text" data-quickadd-input autocomplete="off" aria-label="Quick add an item"
+            placeholder="Quick add: Call the plumber @home #repairs" />
+          <div data-quickadd-msg aria-live="polite"></div>
+        </form>
+      </div>
+      <div class="countdown glass">
+        <div data-countdown>
+          <!-- view mode -->
+          <div data-countdown-view class="hidden">
+            <h3 data-countdown-title></h3>
+            <button type="button" data-countdown-reset aria-label="Reset countdown">
+              <i class="fa-solid fa-rotate"></i>
+            </button>
+            <span data-countdown-display>—</span>
+          </div>
+
+          <!-- form mode -->
+          <div data-countdown-form>
+            <div class="relative">
+              <input id="cd-when" data-countdown-when type="datetime-local" aria-label="Countdown date and time" />
+              <button type="button" data-open-picker class="absolute right-1 top-1/2 -translate-y-1/2" aria-label="Open date picker">
+                <i class="fa-regular fa-calendar"></i>
+              </button>
+            </div>
+            <div class="flex items-end gap-3">
+              <input id="cd-label" data-countdown-label type="text" aria-label="Countdown label" placeholder="Vacation, launch, etc." />
+              <button type="button" data-countdown-start>Set</button>
+            </div>
+          </div>
+        </div>
       </div>
     </header>
 
@@ -200,51 +224,32 @@
 
       <aside class="corner">
         <div class="stack">
-        <div class="countdown glass">
-          <div data-countdown>
-            <!-- view mode -->
-            <div data-countdown-view class="hidden">
-              <h3 data-countdown-title></h3>
-              <button type="button" data-countdown-reset aria-label="Reset countdown">
-                <i class="fa-solid fa-rotate"></i>
-              </button>
-              <span data-countdown-display>—</span>
-            </div>
-
-            <!-- form mode -->
-            <div data-countdown-form>
-              <div class="relative">
-                <input id="cd-when" data-countdown-when type="datetime-local" aria-label="Countdown date and time" />
-                <button type="button" data-open-picker class="absolute right-1 top-1/2 -translate-y-1/2" aria-label="Open date picker">
-                  <i class="fa-regular fa-calendar"></i>
-                </button>
-              </div>
-              <div class="flex items-end gap-3">
-                <input id="cd-label" data-countdown-label type="text" aria-label="Countdown label" placeholder="Vacation, launch, etc." />
-                <button type="button" data-countdown-start>Set</button>
-              </div>
-            </div>
+          <div class="actions">
+            <a href="./tomorrow.html" class="pill gold">Plan tomorrow...</a>
+            <button type="button" data-action="endday" id="endday" class="pill gold">End day!</button>
           </div>
-        </div>
 
           <div class="dock">
-          <div class="smoke glass">
-            <i class="fa-sharp fa-regular fa-joint joint" aria-hidden="true"></i>
-            <span id="smokescount">0</span>
-            <button type="button" id="smokescount-plus" aria-label="One more smoke">+</button>
-          </div>
-            <button type="button" data-planner-open class="dock-btn glass" title="Planner to-dos" aria-label="Open Planner to-dos">
+            <div class="smoke glass">
+              <i class="fa-sharp fa-regular fa-joint joint" aria-hidden="true"></i>
+              <span id="smokescount">0</span>
+              <button type="button" id="smokescount-plus" aria-label="One more smoke">+</button>
+            </div>
+            <button type="button" data-planner-open class="dock-btn planner-btn glass" title="Planner to-dos" aria-label="Open Planner to-dos">
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M8.5 13l2.5 2.5L16 10.5"/></svg>
+              <span>Planner</span>
             </button>
-          <button type="button" class="dock-btn glass" data-drawer-open-list title="Drawer" aria-label="Open the drawer">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 12h18M10 15.5h4"/></svg><span class="badge" data-drawer-badge>0</span>
-          </button>
           </div>
         </div>
 
         <!-- The fridge opens the Menu; the sticky notes on its door open Notes. Both take a dragged item. -->
         <div class="fridge">
           <div class="frame">
+            <!-- The box rests on top of the fridge -->
+            <button type="button" class="box-pic" data-box-open-list title="Box" aria-label="Open the box">
+              <img src="images/box_overgrown.png" alt="" draggable="false" />
+              <span class="badge" data-box-badge>0</span>
+            </button>
             <button type="button" class="door" data-popup-open="food" data-drop-card="food" title="Menu" aria-label="Open the Menu">
               <img src="images/fridge.png" alt="" draggable="false" />
               <img class="ajar" src="images/fridge_ajar.png" alt="" draggable="false" />
@@ -376,29 +381,29 @@
     </div>
   </div>
 
-  <!-- Drawer overlay: stash items now, land them on a target date -->
-  <div data-drawer-overlay class="popup hidden">
+  <!-- Box overlay: stash items now, land them on a target date -->
+  <div data-box-overlay class="popup hidden">
     <div class="sheet" style="width:min(44rem,100%)">
-      <button type="button" data-drawer-close class="sheet-x" aria-label="Close drawer">&times;</button>
+      <button type="button" data-box-close class="sheet-x" aria-label="Close box">&times;</button>
 
       <div class="panel">
-        <h2>Stash in drawer...</h2>
-        <form data-drawer-form class="flex flex-col gap-4">
-          <input type="text" data-drawer-text placeholder="Take meds @am; buy a gift @shopping #ideas..." class="field" />
+        <h2>Stash in box...</h2>
+        <form data-box-form class="flex flex-col gap-4">
+          <input type="text" data-box-text placeholder="Take meds @am; buy a gift @shopping #ideas..." class="field" />
 
           <div class="flex flex-wrap items-center gap-3">
             <div class="relative">
-              <input type="date" data-drawer-date class="field small pr-8" />
+              <input type="date" data-box-date class="field small pr-8" />
               <button type="button" data-open-picker class="absolute right-1 top-1/2 -translate-y-1/2" aria-label="Open date picker">
                 <i class="fa-regular fa-calendar"></i>
               </button>
             </div>
 
             <label class="flex items-center gap-2">
-              <input type="checkbox" data-drawer-repeat-toggle />
+              <input type="checkbox" data-box-repeat-toggle />
               Repeat?
             </label>
-            <select data-drawer-repeat-select class="hidden field small">
+            <select data-box-repeat-select class="hidden field small">
               <option value="daily">Daily</option>
               <option value="weekly">Weekly</option>
               <option value="monthly">Monthly</option>
@@ -406,15 +411,15 @@
             </select>
           </div>
 
-          <div data-drawer-error class="hidden err"></div>
+          <div data-box-error class="hidden err"></div>
 
           <button type="submit" class="btn self-start">Stash it</button>
         </form>
       </div>
 
       <div class="panel">
-        <h2>Your drawer</h2>
-        <ul data-drawer-list class="flex flex-col gap-4"></ul>
+        <h2>Your box</h2>
+        <ul data-box-list class="flex flex-col gap-4"></ul>
       </div>
     </div>
   </div>

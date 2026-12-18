@@ -69,7 +69,8 @@ export function dayKeyFromDateStr(ds) {
 
 export const GLOBAL_NOTES_KEY = "planner:notes";
 export const GLOBAL_COUNTDOWN_KEY = "planner:countdown";
-export const DRAWER_KEY = "planner:drawer";
+// (Still "drawer" under the hood: renaming the stored key or the synced doc would orphan saved data.)
+export const BOX_KEY = "planner:drawer";
 export const TEMPLATES_KEY = "planner:templates:v1";
 
 export function bulletsKey(key, ds = null) {

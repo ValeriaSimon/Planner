@@ -3,7 +3,7 @@
 // folder (Chromium-only; falls back to a plain download everywhere else).
 
 import {
-  dayKey, dayKeyFromDateStr, bulletsKey, GLOBAL_NOTES_KEY, DRAWER_KEY,
+  dayKey, dayKeyFromDateStr, bulletsKey, GLOBAL_NOTES_KEY, BOX_KEY,
   getPlannerDate, ymd, loadJSON, loadLocal, saveJSON,
 } from "./storage.js";
 import * as state from "./state.js";
@@ -61,7 +61,7 @@ export function buildExport(offset) {
       day: dayObj,
       bullets,
       notes: loadJSON(GLOBAL_NOTES_KEY, []),
-      drawer: loadJSON(DRAWER_KEY, []),
+      drawer: loadJSON(BOX_KEY, []),
     },
   };
 }

@@ -1,7 +1,7 @@
 // Wires every card for a given day offset: checklists/bullets, templates,
 // countdown, smoke, folder/card collapse UI and the current-time-block highlight.
 // today.js/tomorrow.js call initDayView()
-// and then wire whatever's specific to their own page (End Day, drawer, ...).
+// and then wire whatever's specific to their own page (End Day, box, ...).
 
 import { getPlannerDate } from "./storage.js";
 import * as state from "./state.js";

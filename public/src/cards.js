@@ -1,5 +1,5 @@
 // How to drop an item into any card on the page, and how to move one between
-// cards. Shared by the drawer (landing a stashed item), drag-and-drop between
+// cards. Shared by the box (landing a stashed item), drag-and-drop between
 // cards, "@card" routing and quick-add, so none of them has to know whether a card
 // is a checklist or a bullets list.
 

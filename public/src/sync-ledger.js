@@ -9,7 +9,7 @@
 const PREFIX = "planner:unsynced:";
 
 // Stand-in "field" for keys that are written to Firestore whole (bullets,
-// notes, countdown, drawer) rather than patched field by field.
+// notes, countdown, box) rather than patched field by field.
 export const WHOLE = "*";
 
 export function createLedger(store = globalThis.localStorage) {

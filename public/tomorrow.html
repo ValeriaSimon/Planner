@@ -23,15 +23,40 @@
     </div>
 
     <header class="top">
-      <h2 class="date">Planning for <span id="today"></span></h2>
-      <!-- Quick add: "Call the plumber @home #repairs" (@card routes, #folder files) -->
-      <form data-quickadd class="qa">
-        <input type="text" data-quickadd-input autocomplete="off" aria-label="Quick add an item"
-          placeholder="Quick add: Call the plumber @home #repairs" />
-        <div data-quickadd-msg aria-live="polite"></div>
-      </form>
-      <div class="actions">
-        <a href="./today.html" class="pill gold">Back to current day</a>
+      <div class="top-left">
+        <h2 class="date">Planning for <span id="today"></span></h2>
+        <!-- Quick add: "Call the plumber @home #repairs" (@card routes, #folder files) -->
+        <form data-quickadd class="qa">
+          <input type="text" data-quickadd-input autocomplete="off" aria-label="Quick add an item"
+            placeholder="Quick add: Call the plumber @home #repairs" />
+          <div data-quickadd-msg aria-live="polite"></div>
+        </form>
+      </div>
+      <div class="countdown glass">
+        <div data-countdown>
+          <!-- view mode -->
+          <div data-countdown-view class="hidden">
+            <h3 data-countdown-title></h3>
+            <button type="button" data-countdown-reset aria-label="Reset countdown">
+              <i class="fa-solid fa-rotate"></i>
+            </button>
+            <span data-countdown-display>—</span>
+          </div>
+
+          <!-- form mode -->
+          <div data-countdown-form>
+            <div class="relative">
+              <input id="cd-when" data-countdown-when type="datetime-local" aria-label="Countdown date and time" />
+              <button type="button" data-open-picker class="absolute right-1 top-1/2 -translate-y-1/2" aria-label="Open date picker">
+                <i class="fa-regular fa-calendar"></i>
+              </button>
+            </div>
+            <div class="flex items-end gap-3">
+              <input id="cd-label" data-countdown-label type="text" aria-label="Countdown label" placeholder="Vacation, launch, etc." />
+              <button type="button" data-countdown-start>Set</button>
+            </div>
+          </div>
+        </div>
       </div>
     </header>
 
@@ -195,36 +220,14 @@
 
       <aside class="corner">
         <div class="stack">
-        <div class="countdown glass">
-          <div data-countdown>
-            <!-- view mode -->
-            <div data-countdown-view class="hidden">
-              <h3 data-countdown-title></h3>
-              <button type="button" data-countdown-reset aria-label="Reset countdown">
-                <i class="fa-solid fa-rotate"></i>
-              </button>
-              <span data-countdown-display>—</span>
-            </div>
-
-            <!-- form mode -->
-            <div data-countdown-form>
-              <div class="relative">
-                <input id="cd-when" data-countdown-when type="datetime-local" aria-label="Countdown date and time" />
-                <button type="button" data-open-picker class="absolute right-1 top-1/2 -translate-y-1/2" aria-label="Open date picker">
-                  <i class="fa-regular fa-calendar"></i>
-                </button>
-              </div>
-              <div class="flex items-end gap-3">
-                <input id="cd-label" data-countdown-label type="text" aria-label="Countdown label" placeholder="Vacation, launch, etc." />
-                <button type="button" data-countdown-start>Set</button>
-              </div>
-            </div>
+          <div class="actions">
+            <a href="./today.html" class="pill gold">Back to current day</a>
           </div>
-        </div>
 
           <div class="dock">
-            <button type="button" data-planner-open class="dock-btn glass" title="Planner to-dos" aria-label="Open Planner to-dos">
+            <button type="button" data-planner-open class="dock-btn planner-btn glass" title="Planner to-dos" aria-label="Open Planner to-dos">
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M8.5 13l2.5 2.5L16 10.5"/></svg>
+              <span>Planner</span>
             </button>
           </div>
         </div>

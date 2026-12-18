@@ -14,9 +14,9 @@ import { auth, db } from "./firebase-init.js";
 import * as state from "./state.js";
 import { isDragging } from "./dragdrop.js";
 import { isEndingDay } from "./endday.js";
-import { handleDrawerRemoteChange } from "./drawer.js";
+import { handleBoxRemoteChange } from "./box.js";
 import {
-  dayKey, GLOBAL_NOTES_KEY, GLOBAL_COUNTDOWN_KEY, DRAWER_KEY, TEMPLATES_KEY,
+  dayKey, GLOBAL_NOTES_KEY, GLOBAL_COUNTDOWN_KEY, BOX_KEY, TEMPLATES_KEY,
   getPlannerDate, ymd, BASE_DATE_AUTO_KEY, planBaseDateSync,
   onSave, seedCache, peekCache, stableStringify, debounce, loadLocal, diffTopLevel, persistQuiet,
   templatesToDoc, templatesFromDoc, mergeTemplates,
@@ -38,7 +38,7 @@ const DAY_RE = /^planner:(\d{4}-\d{2}-\d{2})(?::bullets:(.+))?$/;
 
 function isDayDoc(key) { const m = String(key).match(DAY_RE); return !!(m && m[1] && !m[2]); }
 function isPushable(key) {
-  return key === GLOBAL_NOTES_KEY || key === GLOBAL_COUNTDOWN_KEY || key === DRAWER_KEY
+  return key === GLOBAL_NOTES_KEY || key === GLOBAL_COUNTDOWN_KEY || key === BOX_KEY
     || key === TEMPLATES_KEY || DAY_RE.test(String(key));
 }
 
@@ -111,7 +111,7 @@ function pushKey(user, key, value, fields) {
   const m = String(key).match(DAY_RE);
   if (key === GLOBAL_NOTES_KEY) return setDoc(doc(db, "users", user.uid, "meta", "notes"), { items: value || [] });
   if (key === GLOBAL_COUNTDOWN_KEY) return setDoc(doc(db, "users", user.uid, "meta", "countdown"), value || {});
-  if (key === DRAWER_KEY) return setDoc(doc(db, "users", user.uid, "meta", "drawer"), { items: value || [] });
+  if (key === BOX_KEY) return setDoc(doc(db, "users", user.uid, "meta", "drawer"), { items: value || [] });
   if (key === TEMPLATES_KEY) return setDoc(doc(db, "users", user.uid, "meta", "templates"), templatesToDoc(value));
   if (m && m[1] && m[2]) return setDoc(doc(db, "users", user.uid, "days", m[1], "bullets", m[2]), { items: value || [] });
   if (m && m[1]) return saveDayDocPatch(user, m[1], value, fields);
@@ -290,9 +290,9 @@ export function startFirebaseSync(user) {
   listen("drawer", doc(db, "users", user.uid, "meta", "drawer"), (d) => {
     if (!d.exists()) return;
     const next = d.data()?.items || [];
-    const changed = stableStringify(peekCache(DRAWER_KEY)) !== stableStringify(next);
-    seedCache(DRAWER_KEY, next);
-    if (changed) handleDrawerRemoteChange();
+    const changed = stableStringify(peekCache(BOX_KEY)) !== stableStringify(next);
+    seedCache(BOX_KEY, next);
+    if (changed) handleBoxRemoteChange();
   });
 
   // Templates: shared like everything else. The first time this device syncs it,

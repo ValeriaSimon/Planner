@@ -34,7 +34,7 @@ export function displayFolder(path) {
 }
 
 // The syntax, the same everywhere an item is typed (a card's input, editing an
-// item, the drawer, quick-add):
+// item, the box, quick-add):
 //   @card    sends the item to that card ("@home", "@am")
 //   #folder  files it in a folder of the card ("#repairs")
 // e.g. "Call the plumber @home #repairs".
