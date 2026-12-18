@@ -14,3 +14,27 @@
 [data-countdown].is-form input[type="datetime-local"]::-webkit-calendar-picker-indicator {
   opacity: 0;
 }
+
+/* Cards grow slightly while an item is dragged over them (dragdrop.js toggles
+   .drop-hot on the hovered card). Same 300ms ease-out as the time cards' own
+   current-block grow. `transform` rather than `scale`, so it stacks with their
+   scale-105 instead of replacing it. */
+[data-checklist],
+[data-bullets] {
+  transition: transform 300ms ease-out;
+}
+.drop-hot {
+  transform: scale(1.04);
+}
+
+/* Planner corner button: beige and enlarged on hover, and while an item is
+   dragged over it. Bigger factor than the cards since it is only 44px wide. */
+[data-planner-open] {
+  transition: transform 200ms ease-out, background-color 200ms ease-out, color 200ms ease-out;
+}
+[data-planner-open]:hover,
+[data-planner-open].drop-hot {
+  background-color: var(--color-white);
+  color: var(--color-main);
+  transform: scale(1.15);
+}

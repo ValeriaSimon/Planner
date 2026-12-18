@@ -38,7 +38,6 @@ export function wirePlannerPopup() {
   // The popup covers the page, so a card can't be dragged onto it: let the button
   // itself take a dropped item and send it to the Planner card.
   makeCardDropTarget(openBtn, PLANNER_KEY, {
-    hot: ["ring-4", "ring-white", "scale-125"],
     onDrop(fromKey, itemId, target) { moveBetweenCards(fromKey, itemId, PLANNER_KEY, target); },
   });
 }
