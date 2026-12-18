@@ -10,6 +10,9 @@ import { displayFolder } from "./parsing.js";
 
 const PLANNER_KEY = "planner";
 
+// Goes above the list in "Copy all", so the paste into a chat already says what to do with it.
+const COPY_INTRO = "i have a list of things i wanna work on, estimate how big each one is so i can decide what to start w";
+
 export function wirePlannerPopup() {
   const overlay = document.querySelector("[data-planner-overlay]");
   const openBtn = document.querySelector("[data-planner-open]");
@@ -53,7 +56,7 @@ export function wirePlannerPopup() {
         lines.push(`- [${it.done ? "x" : " "}] ${it.text}${count}${bang ? ` ${bang}` : ""}`);
       });
     });
-    const text = lines.join("\n").trim();
+    const text = items.length ? `${COPY_INTRO}\n\n${lines.join("\n").trim()}` : "";
     const label = copyBtn.textContent;
     try {
       await navigator.clipboard.writeText(text);
