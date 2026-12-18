@@ -1540,7 +1540,7 @@ html[data-band="am"] .bg img[data-band="am"], html[data-band="mid"] .bg img[data
   width: clamp(5.5rem, 22cqw, 10rem);
   aspect-ratio: 480 / 680;
   pointer-events: none;
-  z-index: 0;
+  z-index: 2;
 }
 .plant .sway {
   position: absolute;

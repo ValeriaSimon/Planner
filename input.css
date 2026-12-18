@@ -577,7 +577,7 @@ html[data-band="pm"] .bg img[data-band="pm"] { opacity: 1; }
 .card [data-checklist-list].hidden + * { margin-top: 0; }
 
 /* ---------- plants (plants.js): five fullnesses, crossfaded as the day goes by ---------- */
-.plant { position: absolute; right: 2cqw; bottom: .2rem; width: clamp(5.5rem, 22cqw, 10rem); aspect-ratio: 480 / 680; pointer-events: none; z-index: 0; }
+.plant { position: absolute; right: 2cqw; bottom: .2rem; width: clamp(5.5rem, 22cqw, 10rem); aspect-ratio: 480 / 680; pointer-events: none; z-index: 2; }
 .plant .sway { position: absolute; inset: 0; transform-origin: 50% 96%; animation: sway 6s ease-in-out infinite; animation-delay: var(--sw, 0s); }
 .plant img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .9s ease; user-select: none; }
 .plant img.in { opacity: 1; }
