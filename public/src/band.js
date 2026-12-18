@@ -4,6 +4,8 @@
 // the background are both read from this one function, so they always change together.
 //   am  = morning, mid = afternoon, pm = evening and night
 
+import { setFavicon } from "./favicon.js";
+
 export const GREETINGS = { am: "Good morning!", mid: "Good afternoon!", pm: "Good evening!" };
 
 export function bandFor(hour, morningEnd = 14, daytimeEnd = 18) {
@@ -15,4 +17,5 @@ export function bandFor(hour, morningEnd = 14, daytimeEnd = 18) {
 // What the stylesheet themes on (input.css: html[data-band="..."]).
 export function applyBand(band) {
   document.documentElement.dataset.band = band;
+  setFavicon(band); // browser-only; the tests call bandFor, not this
 }

@@ -1620,6 +1620,12 @@ html[data-band="am"] .bg img[data-band="am"], html[data-band="mid"] .bg img[data
 .row-label.line-through {
   color: var(--muted);
 }
+.row-end {
+  white-space: nowrap;
+}
+.row.editing .row-end {
+  display: none;
+}
 .row-done {
   opacity: .5;
 }
@@ -1752,6 +1758,16 @@ html[data-band="am"] .bg img[data-band="am"], html[data-band="mid"] .bg img[data
 .folder-count {
   font-size: .85rem;
   color: var(--muted);
+}
+.folder-copy {
+  font-size: .85rem;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.folder-copy:hover {
+  color: var(--title);
 }
 .folder-head .collapseFolderCaret {
   color: var(--title);
@@ -1965,10 +1981,10 @@ html[data-band="am"] .bg img[data-band="am"], html[data-band="mid"] .bg img[data
 .fridge .door img.ajar {
   opacity: 0;
 }
-.fridge .frame:hover .door img.ajar, .fridge .door.drop-hot img.ajar {
+.fridge .door:hover img.ajar, .fridge .door.drop-hot img.ajar {
   opacity: 1;
 }
-.fridge .frame:hover .door img:not(.ajar), .fridge .door.drop-hot img:not(.ajar) {
+.fridge .door:hover img:not(.ajar), .fridge .door.drop-hot img:not(.ajar) {
   opacity: 0;
 }
 .fridge .notes {

@@ -123,7 +123,19 @@ function buildFolderHeader(cardKey, folderKey, count) {
 
   const countEl = el("span", "folder-count", String(count));
   countEl.setAttribute("data-count", "1");
-  header.append(left, countEl);
+
+  // Shopping folders get a "copy" link beside the count: the folder's open items as a
+  // plain list, to paste into a message (list.js handles the click).
+  const right = el("div", "flex items-center gap-3");
+  if (cardKey === "shopping" && count > 0) {
+    const copy = el("button", "folder-copy", "Copy");
+    copy.type = "button";
+    copy.title = "Copy this folder's open items";
+    copy.setAttribute("data-role", "copy-folder");
+    right.append(copy);
+  }
+  right.append(countEl);
+  header.append(left, right);
 
   if (getFolderCollapsed(cardKey, folderKey)) {
     caret.classList.remove("fa-caret-up");
@@ -138,6 +150,26 @@ function buildFolderHeader(cardKey, folderKey, count) {
 // urgent. Clicking it cycles them (list.js). Fixed width, so the buttons line up
 // whichever a row has.
 const PRIORITY_TITLE = ["No priority: click to set", "High priority: click to change", "Urgent: click to change"];
+
+// The text's last word, its tally and the priority badge go in one no-wrap group, so
+// the badge can never wrap onto a row of its own: it always travels with the last word.
+// (A last "word" too long to keep whole, a URL say, is left to wrap like the rest.)
+// The label holds everything before it; list.js joins the two back up while editing.
+function buildRowText(item, labelEl, extras) {
+  const m = /^([\s\S]*?)(\S+)$/.exec(item.text);
+  const keep = m && m[2].length <= 24;
+  labelEl.textContent = keep ? m[1] : item.text;
+  const end = el("span", "row-end");
+  if (keep) {
+    const tail = el("span", `row-label${item.done ? " line-through" : ""}`, m[2]);
+    tail.setAttribute("data-role", "label-tail");
+    end.append(tail);
+  }
+  end.append(...extras, buildPriorityMarker(item));
+  const text = el("span", "row-text");
+  text.append(labelEl, end);
+  return text;
+}
 
 function buildPriorityMarker(item) {
   const level = Math.min(item.priority || 0, 2);
@@ -213,16 +245,13 @@ function buildRow(item, { checkable, cardKey, folder }) {
 
     // The text, its tally and the priority badge share one inline flow, so on a
     // wrapped item the badge sits right after the last word.
-    const text = el("span", "row-text");
-    text.append(labelEl, ...(tally ? [tally] : []), buildPriorityMarker(item));
+    const text = buildRowText(item, labelEl, tally ? [tally] : []);
     row.append(cb, boxWrap, text);
     li.append(handle, row, edit, del);
 
     if (!TIME_KEYS.includes(cardKey) && item.done) li.classList.add("row-done");
   } else {
-    const text = el("span", "row-text");
-    text.append(labelEl, buildPriorityMarker(item));
-    li.append(handle, text, edit, del);
+    li.append(handle, buildRowText(item, labelEl, []), edit, del);
   }
 
   return li;

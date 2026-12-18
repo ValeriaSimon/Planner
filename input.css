@@ -593,6 +593,8 @@ html[data-band="pm"] .bg img[data-band="pm"] { opacity: 1; }
 .row-text { flex: 1; min-width: 0; }
 .row-label { color: var(--ink); font-size: 1.12rem; line-height: 1.5rem; letter-spacing: .01em; overflow-wrap: anywhere; }
 .row-label.line-through { color: var(--muted); }
+.row-end { white-space: nowrap; }
+.row.editing .row-end { display: none; }
 .row-done { opacity: .5; }
 .cbx-wrap { position: relative; flex: none; width: 1.3rem; height: 1.3rem; margin-top: .1rem; }
 .cbx { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--ink); background: transparent; transition: background .25s, border-color .25s; pointer-events: none; opacity: .85; }
@@ -616,6 +618,8 @@ html[data-band="pm"] .bg img[data-band="pm"] { opacity: 1; }
 .folder-head:first-child { margin-top: 0; }
 .folder-name { font-weight: 700; color: var(--ink); font-size: 1rem; }
 .folder-count { font-size: .85rem; color: var(--muted); }
+.folder-copy { font-size: .85rem; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.folder-copy:hover { color: var(--title); }
 .folder-head .collapseFolderCaret { color: var(--title); cursor: pointer; }
 .row-label[contenteditable="true"] { background: var(--field); border-radius: .3rem; padding: 0 .3rem; }
 
@@ -652,8 +656,8 @@ html[data-band="pm"] .bg img[data-band="pm"] { opacity: 1; }
 .fridge .door { display: block; padding: 0; background: none; border: 0; border-radius: 1.4rem; transition: transform .25s; }
 .fridge .door img { object-fit: contain; filter: drop-shadow(0 .6rem .7rem rgba(0, 0, 0, .28)); pointer-events: none; }
 .fridge .door img.ajar { opacity: 0; }
-.fridge .frame:hover .door img.ajar, .fridge .door.drop-hot img.ajar { opacity: 1; }
-.fridge .frame:hover .door img:not(.ajar), .fridge .door.drop-hot img:not(.ajar) { opacity: 0; }
+.fridge .door:hover img.ajar, .fridge .door.drop-hot img.ajar { opacity: 1; }
+.fridge .door:hover img:not(.ajar), .fridge .door.drop-hot img:not(.ajar) { opacity: 0; }
 .fridge .notes { position: absolute; left: 14%; top: 5%; width: 56%; padding: 0; background: none; border: 0; transition: transform .25s; z-index: 2; }
 .fridge .notes img { width: 100%; display: block; filter: drop-shadow(0 .25rem .3rem rgba(0, 0, 0, .25)); pointer-events: none; }
 .fridge .notes:hover, .fridge .notes.drop-hot { transform: rotate(-3deg) scale(1.08); }

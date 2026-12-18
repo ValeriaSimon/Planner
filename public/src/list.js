@@ -140,7 +140,12 @@ export function wireList(root, { checkable }) {
     const rowLabel = checkable ? li.querySelector("label") : null;
     const cb = checkable ? li.querySelector('input[data-role="checkbox"]') : null;
     const itemId = li.dataset.itemId;
-    const original = labelEl.textContent;
+    // The row's text is split in two (render.js: the last word rides with the badge);
+    // while editing, the label takes the whole text and the badge group steps aside.
+    const head = labelEl.textContent;
+    const original = head + (li.querySelector('[data-role="label-tail"]')?.textContent || "");
+    labelEl.textContent = original;
+    li.classList.add("editing");
 
     labelEl.contentEditable = "true";
     labelEl.classList.add("outline-none");
@@ -200,7 +205,8 @@ export function wireList(root, { checkable }) {
     }
     function cancel() {
       cleanup();
-      labelEl.textContent = original;
+      labelEl.textContent = head;
+      li.classList.remove("editing");
       labelEl.contentEditable = "false";
       labelEl.classList.remove("outline-none");
       if (checkable) { rowLabel?.setAttribute("for", `cb-${itemId}`); if (cb) cb.disabled = false; }
@@ -218,6 +224,22 @@ export function wireList(root, { checkable }) {
 
   list.addEventListener("click", (e) => {
     const header = e.target.closest("li[data-folder-header]");
+
+    // "copy" beside a folder's count: its open items, one per line.
+    const copyBtn = e.target.closest('[data-role="copy-folder"]');
+    if (copyBtn && header) {
+      const key = header.dataset.folderHeader === "__none" ? "" : header.dataset.folderHeader;
+      const lines = getItems()
+        .filter((it) => (it.folder || "") === key && !it.done)
+        .map((it) => (it.count >= 2 ? `${it.text} x${it.count}` : it.text));
+      const label = copyBtn.textContent;
+      navigator.clipboard.writeText(lines.join("\n"))
+        .then(() => { copyBtn.textContent = lines.length ? "Copied!" : "Nothing open"; })
+        .catch(() => { copyBtn.textContent = "Failed"; })
+        .finally(() => setTimeout(() => { if (copyBtn.isConnected) copyBtn.textContent = label; }, 1500));
+      return;
+    }
+
     if (header) {
       const caretIcon = e.target.closest("i.collapseFolderCaret");
       const folderKey = header.dataset.folderHeader === "__none" ? "" : header.dataset.folderHeader;
