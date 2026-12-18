@@ -43,7 +43,7 @@ export function fastForwardTargetDate(targetDate, repeat, ds, anchorDay) {
 // (e.g. a stale cardKey from a past HTML edit) — the item is left in the
 // drawer to retry on the next load.
 function landItem(item) {
-  return !!placeItem(item.cardKey, { text: item.text, folder: item.folder });
+  return !!placeItem(item.cardKey, { text: item.text, folder: item.folder, priority: item.priority });
 }
 
 // On-or-before catch-up: an item lands the first time today's date reaches or
@@ -89,7 +89,7 @@ function renderDrawerList(list) {
   items.forEach(item => {
     const li = el("li", "flex justify-between items-center gap-3");
     const left = el("div", "flex flex-col");
-    const label = el("span", "text-neutral font-sec", item.text);
+    const label = el("span", "text-neutral font-sec", item.priority ? `${item.text} ${"!".repeat(item.priority)}` : item.text);
     const meta = el("span", "text-neutral/60 font-sec text-sm",
       `${item.targetDate} · ${displayFolder(item.cardKey)}${item.folder ? ` / ${displayFolder(item.folder)}` : ""}${item.repeat && item.repeat !== "none" ? ` · ${capFirst(item.repeat)}` : ""}`);
     left.append(label, meta);
@@ -157,6 +157,7 @@ export function wireDrawerModal() {
     const createdAt = new Date().toISOString();
     const fresh = entries.flatMap((en) => expandTargets(en, null, state.TIME_KEYS).map(({ cardKey, folder }) => ({
       id: drawerId(), rawText: raw, text: capFirst(en.text), cardKey, folder,
+      ...(en.priority ? { priority: en.priority } : {}),
       targetDate, anchorDay: Number(targetDate.slice(8, 10)), targetTime: null,
       repeat: repeatToggle?.checked ? (repeatSelect?.value || "daily") : "none",
       lastLandedDate: null,

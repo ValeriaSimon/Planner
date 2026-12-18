@@ -85,6 +85,7 @@ Export format includes `{ version, date, day, bullets, notes }`.
   - Supports `-folderName` → delete folder command. (Functions: `parseFolderDelete()`, `deleteFolderCommand()`)  
   - While editing, typing `#folder` reroutes the item to that folder. (Functions: edit commit handler inside `wireBullets()`, `moveItemToFolder()`) 
   - No checkboxes.
+- **Priorities (every card).** Each item has a priority: **none**, **high** or **urgent**, shown by an icon (Font Awesome `fa-exclamation`) at the end of the row, right of the text and before the edit and remove buttons: a greyed-out `!` for none, one red `!` for high, two red `!!` for urgent. Clicking the icon cycles none → high → urgent → none. Within each card (and within each folder, where a card has them) urgent items are listed first, then high, then the rest; each tier keeps its own order, so dragging an item only reorders it within its tier (dropped across a tier boundary it settles at the edge of its own tier). On checklist cards checked items still sink below the unchecked ones, each group sorted the same way. Changing a priority moves the item at once. Stored as `priority: 1 | 2` on the item (absent = none). It travels with the item: to another card by `@card` or dragging, through the drawer, quick-add and templates (saved as a trailing `!` / `!!`), and to Tomorrow with carry-over (4.8). Typing it: section 6. (Functions: `sortByPriority()` / `takePriority()` in `parsing.js`, `buildPriorityMarker()` in `render.js`, the `data-role="priority"` click in `list.js`.)
 
 ### 4.3 Templates
 - Time cards only.  
@@ -133,6 +134,7 @@ Export format includes `{ version, date, day, bullets, notes }`.
 - Runs when the Tomorrow view loads (the carry-over is recomputed from Today every time), and again as part of End Day.
 - Prevents duplicates by tracking `__carried` keys.
 - Folder order carries too, as a three-way merge (`mergeFolderOrder()` in `rollover.js`): if Today's folders were reordered since the last carry-over, Today's order wins; otherwise Tomorrow keeps its own order (so a reorder made while planning Tomorrow survives a reload) and folders new on Today are appended. Today's order at the last carry is remembered in `__carriedFolders`.
+- Priority carries too, with the same idea: the carried copy takes Today's priority if Today's changed since the last carry-over, otherwise a priority set on Tomorrow's copy is kept (so raising an item while planning Tomorrow isn't undone on reload). Today's priorities at the last carry are remembered in `__carriedPriority` (`"text@folder|level"` per card). Templates for the time cards keep priority as a trailing `!` / `!!`.
 
 ## 4.9 Sync
 - Every local save diffs against what was previously persisted and records the changed fields in a durable ledger (`planner:unsynced:<key>` in localStorage, `sync-ledger.js`); a field is removed from the ledger only when Firestore acknowledges the write. Edits made before sign-in finished, while offline, or just before the tab closed are retried on the next save, when the connection returns, or at the next sign-in.
@@ -170,6 +172,11 @@ Time cards (Morning/Daytime/Evening) don't support any of this — see below.
 - **Delete a folder** — `-folderName`: removes the folder header and moves any items inside it to Unfiled. `-unfiled` is blocked while Unfiled still has items.
 - **Move an existing item to a different folder** — click ✎ to edit, add/change the `#folder` tag in the text, then Enter (or click away) to commit — Escape cancels. Only the first tag found is used to reroute; editing without a `#tag` just updates the text and keeps the current folder. If you edit an item down to just a `#tag` the original text is kept and the item is only moved. Adding `@card` while editing moves the item to that card instead (with the `#folder`, if one was typed).
 - **Reorder or re-file by dragging** — drag an item's `⋮⋮` handle to reorder within a folder, or drop it under a different folder's header to re-file it. Drag a folder's header to reorder the folders themselves (see 4.2).
+
+### Priorities (`!` / `!!`)
+- A lone `!` (high, one icon) or `!!` (urgent, two icons) anywhere in an item sets its priority, on any card: `Call the bank !!`, `! renew passport #admin`, `Book dentist #health !`. Only a standalone token counts: `Call mum!`, `!!!` and `a!!b` stay as text.
+- It works everywhere an item is typed: a card's Add field (time cards too), inline edit (a `!` typed while editing sets the priority; editing without one keeps it), the drawer (`Renew insurance !! @home` stashes the priority and lands urgent), quick-add (and the "Which card?" answer applies it), and with `@card`: `Pay invoice @work @notes !!` is urgent in both cards. Moving an item to another card keeps it.
+- Re-typing an item that already exists (same text and folder) is still skipped as a duplicate; change its priority with the icon.
 
 ### Folder name rules
 - Case-insensitive; normalized to lowercase with spaces turned into hyphens (`#Grocery List` → `grocery-list`, displayed as "Grocery List").

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalizeFolderPath, displayFolder, parseItemAndTags, parseFolderDelete, parseEntries, expandTargets, regroupByFolder, capFirst } from "./parsing.js";
+import { normalizeFolderPath, displayFolder, parseItemAndTags, parseFolderDelete, parseEntries, expandTargets, regroupByFolder, capFirst, takePriority, sortByPriority } from "./parsing.js";
 
 // What a page would build from its cards (cards.js cardAliases): name -> data-key.
 const ROUTES = new Map([["work", "work"], ["home", "home"], ["shopping", "shopping"], ["am", "morning"], ["pm", "evening"]]);
@@ -126,6 +126,42 @@ test("regroupByFolder: folders come in the given order, items keep their order w
   const extra = [{ text: "x", folder: "z" }, { text: "y", folder: "a" }];
   regroupByFolder(extra, ["a"]);
   assert.deepEqual(extra.map((i) => i.text), ["y", "x"], "an unlisted folder goes last");
+});
+
+test("takePriority: a lone ! or !! anywhere, the highest wins, anything else is text", () => {
+  assert.deepEqual(takePriority("Call the bank !!"), { text: "Call the bank", priority: 2 });
+  assert.deepEqual(takePriority("! renew passport"), { text: "renew passport", priority: 1 });
+  assert.deepEqual(takePriority("Pay ! rent !!"), { text: "Pay rent", priority: 2 });
+  for (const s of ["Call mum!", "Wow!!", "Really !!!", "a!!b", "Plain note"]) {
+    assert.deepEqual(takePriority(s), { text: s, priority: 0 }, s);
+  }
+});
+
+test("sortByPriority: urgent first, each tier keeps its order, input untouched", () => {
+  const items = [{ t: "a" }, { t: "b", priority: 2 }, { t: "c", priority: 1 }, { t: "d" }, { t: "e", priority: 2 }];
+  assert.deepEqual(sortByPriority(items).map((i) => i.t), ["b", "e", "c", "a", "d"]);
+  assert.deepEqual(items.map((i) => i.t), ["a", "b", "c", "d", "e"]);
+});
+
+test("parseItemAndTags: ! / !! is the priority, wherever the item is typed or sent", () => {
+  const p = (line, o) => parseItemAndTags(line, { routes: ROUTES, ...o });
+  assert.deepEqual(p("Call bank !!"), { text: "Call bank", folders: [], routes: [], priority: 2 });
+  assert.deepEqual(p("! Call bank"), { text: "Call bank", folders: [], routes: [], priority: 1 });
+  assert.deepEqual(p("Call bank !! @work"), { text: "Call bank", folders: [], routes: ["work"], priority: 2 });
+  // after the tags, which the folder parse would otherwise swallow
+  assert.deepEqual(p("Call bank #money !!"), { text: "Call bank", folders: ["money"], routes: [], priority: 2 });
+  assert.deepEqual(p("Pay @work #bills !"), { text: "Pay", folders: ["bills"], routes: ["work"], priority: 1 });
+  // a time card takes it too
+  assert.deepEqual(p("Take meds !!", { isTimeCard: true }), { text: "Take meds", folders: [], routes: [], priority: 2 });
+  // not a priority: no result field, text untouched
+  assert.deepEqual(p("Ring mum!"), { text: "Ring mum!", folders: [], routes: [] });
+  assert.deepEqual(p("Really !!!"), { text: "Really !!!", folders: [], routes: [] });
+});
+
+test("parseEntries: each entry carries its own priority", () => {
+  const r = parseEntries("Pay rent !!; Water plants; Call mum ! #family", { routes: ROUTES });
+  assert.deepEqual(r.map((e) => e.priority || 0), [2, 0, 1]);
+  assert.deepEqual(r.map((e) => e.text), ["Pay rent", "Water plants", "Call mum"]);
 });
 
 test("capFirst: only first character of first word", () => {

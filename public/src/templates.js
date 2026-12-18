@@ -4,7 +4,7 @@
 import * as state from "./state.js";
 import { TEMPLATES_KEY, loadJSON, saveJSON } from "./storage.js";
 import { el } from "./dom.js";
-import { capFirst, norm } from "./parsing.js";
+import { capFirst, norm, takePriority } from "./parsing.js";
 
 const readTemplates = () => loadJSON(TEMPLATES_KEY, {});
 const saveTemplates = (obj) => saveJSON(TEMPLATES_KEY, obj);
@@ -22,11 +22,17 @@ export function wireTemplates(card) {
   function currentTexts() {
     return (state.getCard(cardKey)?.items || []).map(it => it.text).filter(Boolean);
   }
+  // A template is a list of strings; an item's priority is saved as a trailing
+  // "!" / "!!" and read back with the same rule as typing it.
+  function currentEntries() {
+    return (state.getCard(cardKey)?.items || []).filter(it => it.text)
+      .map(it => (it.priority ? `${it.text} ${"!".repeat(it.priority)}` : it.text));
+  }
 
   saveBtn?.addEventListener("click", () => {
     const name = (prompt("Save this list as a template named:") || "").trim();
     if (!name) return;
-    const items = currentTexts();
+    const items = currentEntries();
     if (!items.length) { alert("Nothing to save yet."); return; }
     const all = readTemplates();
     all[name] = items;
@@ -46,11 +52,11 @@ export function wireTemplates(card) {
   function applyTemplate(name) {
     const items = readTemplates()[name] || [];
     const existing = new Set(currentTexts().map(norm));
-    const toAdd = items.filter(text => !existing.has(norm(text)));
+    const toAdd = items.map(takePriority).filter(({ text }) => !existing.has(norm(text)));
     if (!toAdd.length) return;
     state.mutate(cardKey, (cardData) => {
       cardData.items = cardData.items || [];
-      toAdd.forEach(text => cardData.items.push({ text: capFirst(text), done: false, folder: "" }));
+      toAdd.forEach(({ text, priority }) => cardData.items.push({ text: capFirst(text), done: false, folder: "", ...(priority ? { priority } : {}) }));
     });
   }
 

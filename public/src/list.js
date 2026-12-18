@@ -21,7 +21,6 @@ export function wireList(root, { checkable }) {
   if (!cardKey || !form || !input || !list) return;
 
   const isTimeCard = state.TIME_KEYS.includes(cardKey);
-
   if (checkable) state.registerChecklistCard(cardKey);
   else state.registerBulletCard(cardKey);
 
@@ -51,9 +50,11 @@ export function wireList(root, { checkable }) {
     return getItems().some(it => !it.done && (it.folder || "") === folder && norm(it.text) === normText);
   }
 
-  function addItem(text, folder = "") {
+  function addItem(text, folder = "", priority = 0) {
     mutateItems((items, { ensureFolder }) => {
-      items.push(checkable ? { text, done: false, folder } : { text, folder });
+      const item = checkable ? { text, done: false, folder } : { text, folder };
+      if (priority) item.priority = priority;
+      items.push(item);
       if (!isTimeCard) ensureFolder(folder);
     });
   }
@@ -94,13 +95,13 @@ export function wireList(root, { checkable }) {
     });
   }
 
-  function submitEntry({ del, text, folders, routes = [] }) {
+  function submitEntry({ del, text, folders, routes = [], priority = 0 }) {
     // "@card" sends the entry to that card (any number of them); whatever names
     // this card, or no card at all, stays here and follows the rules below.
-    routes.filter((k) => k !== cardKey).forEach((k) => placeEntry(k, { text, folders }));
+    routes.filter((k) => k !== cardKey).forEach((k) => placeEntry(k, { text, folders, priority }));
     if (routes.length && !routes.includes(cardKey)) return;
 
-    if (isTimeCard) { if (text) addItem(capFirst(text), ""); return; }
+    if (isTimeCard) { if (text) addItem(capFirst(text), "", priority); return; }
     if (del) { deleteFolderCommand(del); return; }
 
     const haveFolders = folders && folders.length;
@@ -111,9 +112,9 @@ export function wireList(root, { checkable }) {
 
     const normText = norm(capFirst(text));
     if (haveFolders) {
-      folders.forEach(f => { if (!findDup(f, normText)) addItem(capFirst(text), f); });
+      folders.forEach(f => { if (!findDup(f, normText)) addItem(capFirst(text), f, priority); });
     } else if (!findDup("", normText)) {
-      addItem(capFirst(text), "");
+      addItem(capFirst(text), "", priority);
     }
   }
 
@@ -171,6 +172,8 @@ export function wireList(root, { checkable }) {
         const item = items.find(it => it.id === itemId);
         if (!item) return;
         item.text = newText;
+        // A "!" / "!!" typed into the edit sets the priority; none typed leaves it.
+        if (!destCard && parsed.priority) item.priority = parsed.priority;
         if (localFolder !== null && String(item.folder || "") !== String(localFolder)) {
           const normText = norm(newText);
           const dupIdx = items.findIndex(it => it.id !== itemId && !it.done && (it.folder || "") === localFolder && norm(it.text) === normText);
@@ -183,7 +186,7 @@ export function wireList(root, { checkable }) {
           }
         }
       });
-      if (destCard) moveBetweenCards(cardKey, itemId, destCard, destFolder !== null ? { folder: destFolder } : {});
+      if (destCard) moveBetweenCards(cardKey, itemId, destCard, { ...(destFolder !== null ? { folder: destFolder } : {}), ...(parsed.priority ? { priority: parsed.priority } : {}) });
 
       root.querySelector(`[data-role="edit"]`)?.focus();
     }
@@ -220,6 +223,19 @@ export function wireList(root, { checkable }) {
         state.setFolderCollapsed(cardKey, folderKey, next);
       }
       renderCard(root);
+      return;
+    }
+
+    // The priority icon on a row: none -> one icon -> two -> none.
+    const prioBtn = e.target.closest('[data-role="priority"]');
+    if (prioBtn) {
+      const id = prioBtn.closest("li[data-item-id]")?.dataset.itemId;
+      mutateItems((items) => {
+        const item = items.find(it => it.id === id);
+        if (!item) return;
+        const next = ((item.priority || 0) + 1) % 3;
+        if (next) item.priority = next; else delete item.priority;
+      });
       return;
     }
 

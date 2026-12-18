@@ -63,9 +63,10 @@ function insertAt(items, entry, { beforeId, afterId }) {
 // there. Returns "added", "duplicate" (skipDuplicate and an open item with the
 // same text and folder is already there; nothing was added) or false (no such
 // card on this page).
-export function placeItem(cardKey, { text, folder = "", done = false }, { skipDuplicate = false, beforeId = null, afterId = null } = {}) {
+export function placeItem(cardKey, { text, folder = "", done = false, priority = 0 }, { skipDuplicate = false, beforeId = null, afterId = null } = {}) {
   const kind = cardKind(cardKey);
   if (!kind) return false;
+  const extra = priority ? { priority } : {};
   const f = state.TIME_KEYS.includes(cardKey) ? "" : (folder || "");
   const n = norm(text);
   const isDup = (it) => !it.done && (it.folder || "") === f && norm(it.text) === n;
@@ -73,24 +74,24 @@ export function placeItem(cardKey, { text, folder = "", done = false }, { skipDu
 
   if (kind === "bullets") {
     if (skipDuplicate && state.getBulletItems(cardKey).some(isDup)) return "duplicate";
-    state.mutateBullets(cardKey, (items) => { insertAt(items, { text, folder: f }, pos); });
+    state.mutateBullets(cardKey, (items) => { insertAt(items, { text, folder: f, ...extra }, pos); });
     return "added";
   }
 
   if (skipDuplicate && !done && itemsOf(cardKey, kind).some(isDup)) return "duplicate";
   state.mutate(cardKey, (card, { ensureFolder }) => {
     card.items = card.items || [];
-    insertAt(card.items, { text, done: !!done, folder: f }, pos);
+    insertAt(card.items, { text, done: !!done, folder: f, ...extra }, pos);
     if (f) ensureFolder(f);
   });
   return "added";
 }
 
-// Put one typed entry ({ text, folders }) into a card: the text once per folder
+// Put one typed entry ({ text, folders, priority }) into a card: the text once per folder
 // (or once, unfiled), skipping an open duplicate (time cards allow repeats). With
 // no text it just creates the folders, which only checklist cards keep when empty.
 // Returns how many items were added.
-export function placeEntry(cardKey, { text, folders = [] }) {
+export function placeEntry(cardKey, { text, folders = [], priority = 0 }) {
   const isTime = state.TIME_KEYS.includes(cardKey);
   if (!text) {
     if (!isTime && folders.length && cardKind(cardKey) === "checklist") {
@@ -100,7 +101,7 @@ export function placeEntry(cardKey, { text, folders = [] }) {
   }
   let added = 0;
   for (const { folder } of expandTargets({ folders }, cardKey, state.TIME_KEYS)) {
-    if (placeItem(cardKey, { text: capFirst(text), folder }, { skipDuplicate: !isTime }) === "added") added++;
+    if (placeItem(cardKey, { text: capFirst(text), folder, priority }, { skipDuplicate: !isTime }) === "added") added++;
   }
   return added;
 }
@@ -116,10 +117,10 @@ function removeItem(cardKey, kind, itemId) {
 
 // Move an item from one card to another: add it to the target first (so a failure
 // can't lose it), then remove it from the source. Keeps its folder and checked
-// state unless `folder` says otherwise; `beforeId` / `afterId` pick the position
+// state and priority unless `folder` / `priority` say otherwise; `beforeId` / `afterId` pick the position
 // in the target. If the target already has the same open item the move just
 // removes this copy. Returns true if the item left its card.
-export function moveBetweenCards(fromKey, itemId, toKey, { folder, beforeId, afterId } = {}) {
+export function moveBetweenCards(fromKey, itemId, toKey, { folder, priority, beforeId, afterId } = {}) {
   if (!fromKey || !toKey || fromKey === toKey) return false;
   const fromKind = cardKind(fromKey);
   if (!fromKind || !cardKind(toKey)) return false;
@@ -129,7 +130,7 @@ export function moveBetweenCards(fromKey, itemId, toKey, { folder, beforeId, aft
 
   const placed = placeItem(
     toKey,
-    { text: item.text, done: !!item.done, folder: folder ?? (item.folder || "") },
+    { text: item.text, done: !!item.done, folder: folder ?? (item.folder || ""), priority: priority ?? (item.priority || 0) },
     { skipDuplicate: true, beforeId, afterId },
   );
   if (!placed) return false;

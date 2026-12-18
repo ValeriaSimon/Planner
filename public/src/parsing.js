@@ -55,20 +55,46 @@ function takeRoutes(s, routes) {
   return { rest: parts.join("").replace(/\s+/g, " ").trim(), keys };
 }
 
-// Parse "Item text @card #folderA #folderB/sub" into { text, folders, routes }.
+// An item's priority is a standalone "!" (high) or "!!" (urgent) typed anywhere in
+// the entry ("Call the bank !!", "! renew passport #admin"), shown as one or two
+// red icons. Only a lone token counts, so "Call mum!" or "!!!" stay as text.
+// Returns the text without the token(s) and the highest level found (0 = none).
+export function takePriority(s) {
+  const text = String(s || "").trim();
+  let level = 0;
+  const parts = text.split(/(\s+)/).filter((tok) => {
+    if (tok !== "!" && tok !== "!!") return true;
+    level = Math.max(level, tok.length);
+    return false;
+  });
+  return level ? { text: parts.join("").replace(/\s+/g, " ").trim(), priority: level } : { text, priority: 0 };
+}
+
+// `items` sorted by priority (urgent first), each tier keeping its stored order:
+// a stable sort, so reordering by hand only ever moves an item within its tier.
+export function sortByPriority(items) {
+  return items.map((it, i) => ({ it, i }))
+    .sort((a, b) => (b.it.priority || 0) - (a.it.priority || 0) || a.i - b.i)
+    .map((x) => x.it);
+}
+
+// Parse "Item text @card #folderA #folderB/sub" into { text, folders, routes, priority }.
 // "@card" tokens can sit anywhere; of the rest, everything before the first "#"
 // is the item text. Tags are deduped and normalized; "#unfiled" resolves to no tag.
 // `routes` in the result holds the resolved card keys, in the order typed.
+// A lone "!" / "!!" anywhere in the line is the item's `priority` (1 / 2), present
+// in the result only when typed.
 export function parseItemAndTags(line, { isTimeCard = false, routes = null } = {}) {
   const input = String(line || "").trim();
   if (!input) return { text: "", folders: [], routes: [] };
-  const { rest: s, keys } = takeRoutes(input, routes);
+  const { rest, keys } = takeRoutes(input, routes);
+  const { text: s, priority } = takePriority(rest);
   // A time card has no folders, so its "#" means nothing: unless the item is being
   // sent to another card, where the "#folder" is for that card.
-  if (isTimeCard && !keys.length) return { text: s, folders: [], routes: keys };
+  if (isTimeCard && !keys.length) return result({ text: s, folders: [], routes: keys }, priority);
 
   const i = s.indexOf("#");
-  if (i < 0) return { text: s, folders: [], routes: keys };
+  if (i < 0) return result({ text: s, folders: [], routes: keys }, priority);
 
   const text = s.slice(0, i).trim();
 
@@ -83,7 +109,14 @@ export function parseItemAndTags(line, { isTimeCard = false, routes = null } = {
 
   const seen = new Set();
   const folders = tags.filter(t => (seen.has(t) ? false : (seen.add(t), true)));
-  return { text, folders, routes: keys };
+  return result({ text, folders, routes: keys }, priority);
+}
+
+// The parse result, with `priority` only when one was typed (so most results keep
+// their plain { text, folders, routes } shape).
+function result(parsed, priority) {
+  if (priority) parsed.priority = priority;
+  return parsed;
 }
 
 // Every (card, folder) an entry should land in: each "@card" crossed with each
@@ -119,15 +152,15 @@ export function regroupByFolder(items, order) {
   items.splice(0, items.length, ...sorted);
 }
 
-// Split a submitted newline/semicolon blob into { del, text, folders, routes }
+// Split a submitted newline/semicolon blob into { del, text, folders, routes, priority }
 // entries. If only the last entry carries tags (@card and/or #folder), those tags
 // apply to all the untagged entries before it.
 export function parseEntries(raw, { isTimeCard = false, routes = null } = {}) {
   const parts = String(raw || "").split(/[\n;]+/).map(s => s.trim()).filter(Boolean);
   const entries = parts.map(line => {
     const del = parseFolderDelete(line);
-    const { text, folders, routes: keys } = parseItemAndTags(line, { isTimeCard, routes });
-    return { del, text, folders, routes: keys };
+    const { text, folders, routes: keys, priority } = parseItemAndTags(line, { isTimeCard, routes });
+    return { del, text, folders, routes: keys, priority };
   });
 
   const tagged = (e) => (e.folders?.length || 0) + (e.routes?.length || 0) > 0;

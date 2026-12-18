@@ -223,6 +223,50 @@ test("folder order: a reorder made on Tomorrow survives while Today's order is u
   assert.deepEqual(tomorrow.__folderHeaders.work, ["b", "c", "a", "d"]);
 });
 
+const prio = (day, key) => day[key].items.map((i) => [i.text, i.priority || 0]);
+const withPrio = (c, ...levels) => { c.items.forEach((it, i) => { if (levels[i]) it.priority = levels[i]; }); return c; };
+
+test("priority: carries to Tomorrow with the item, and only when set", () => {
+  const today = { work: withPrio(card(["Ship it"], ["Write docs"], ["Plain"]), 2, 1, 0) };
+  const tomorrow = {};
+  reconcileCarried(today, tomorrow, TIME);
+  assert.deepEqual(prio(tomorrow, "work"), [["Ship it", 2], ["Write docs", 1], ["Plain", 0]]);
+  assert.equal("priority" in tomorrow.work.items[2], false, "no empty priority field is written");
+  assert.equal(reconcileCarried(today, tomorrow, TIME), false, "stable on a second run");
+});
+
+test("priority: a change made on Today after the carry reaches Tomorrow", () => {
+  const today = { work: withPrio(card(["Ship it"], ["Write docs"]), 1, 0) };
+  const tomorrow = {};
+  reconcileCarried(today, tomorrow, TIME);
+  today.work.items[0].priority = 2;                // raised on Today
+  today.work.items[1].priority = 1;                // and one set
+  reconcileCarried(today, tomorrow, TIME);
+  assert.deepEqual(prio(tomorrow, "work"), [["Ship it", 2], ["Write docs", 1]]);
+  delete today.work.items[0].priority;             // and cleared
+  reconcileCarried(today, tomorrow, TIME);
+  assert.deepEqual(prio(tomorrow, "work"), [["Ship it", 0], ["Write docs", 1]]);
+});
+
+test("priority: one set on Tomorrow's carried copy survives while Today's is unchanged", () => {
+  const today = { work: withPrio(card(["Ship it"], ["Write docs"]), 0, 1) };
+  const tomorrow = {};
+  reconcileCarried(today, tomorrow, TIME);
+  tomorrow.work.items[0].priority = 2;             // raised while planning Tomorrow
+  delete tomorrow.work.items[1].priority;          // another one cleared there
+  assert.equal(reconcileCarried(today, tomorrow, TIME), false, "nothing overwritten");
+  assert.deepEqual(prio(tomorrow, "work"), [["Ship it", 2], ["Write docs", 0]]);
+  today.work.items[0].priority = 1;                // but if Today changes it, Today wins
+  reconcileCarried(today, tomorrow, TIME);
+  assert.deepEqual(prio(tomorrow, "work"), [["Ship it", 1], ["Write docs", 0]]);
+});
+
+test("priority: carries through Jump to today (advanceDays) as well", () => {
+  const days = [{ work: withPrio(card(["Ship it"]), 2) }, {}, {}];
+  advanceDays(days, TIME);
+  assert.deepEqual(prio(days[2], "work"), [["Ship it", 2]]);
+});
+
 test("mergeFolderOrder: Today's order wins when it changed (or was never carried); Tomorrow-only folders stay after", () => {
   assert.deepEqual(mergeFolderOrder(["a", "b"], ["x", "b"], undefined), ["a", "b", "x"]);
   assert.deepEqual(mergeFolderOrder(["b", "a"], ["a", "x", "b"], ["a", "b"]), ["b", "a", "x"]);

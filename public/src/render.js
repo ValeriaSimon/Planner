@@ -3,7 +3,7 @@
 // rebuild here never has to reattach per-item handlers.
 
 import { TIME_KEYS, getCard, getCardFolders, getBulletItems, getFolderCollapsed, ensureIds } from "./state.js";
-import { displayFolder } from "./parsing.js";
+import { displayFolder, sortByPriority } from "./parsing.js";
 import { el, svgCheck } from "./dom.js";
 
 export function renderCard(root) {
@@ -20,7 +20,7 @@ export function renderCard(root) {
   list.innerHTML = "";
 
   if (isTimeCard) {
-    items.forEach(item => list.appendChild(buildRow(item, { checkable, cardKey, folder: "" })));
+    sortByPriority(items).forEach(item => list.appendChild(buildRow(item, { checkable, cardKey, folder: "" })));
     updateClearCheckedVisibility(root);
     return;
   }
@@ -44,9 +44,12 @@ export function renderCard(root) {
     const collapsed = getFolderCollapsed(cardKey, folderKey);
     // Non-time checklist cards sink checked items to the bottom of their own
     // folder group; bullets have no checked state; time cards never reach here.
+    // Within a folder the urgent items come first, then high, then the rest; each
+    // tier keeps its own order, so dragging only reorders within a tier.
+    const ranked = sortByPriority(inFolder);
     const ordered = checkable
-      ? [...inFolder.filter(it => !it.done), ...inFolder.filter(it => it.done)]
-      : inFolder;
+      ? [...ranked.filter(it => !it.done), ...ranked.filter(it => it.done)]
+      : ranked;
     ordered.forEach(item => {
       const row = buildRow(item, { checkable, cardKey, folder: folderKey });
       if (collapsed) row.classList.add("hidden");
@@ -90,6 +93,22 @@ function buildFolderHeader(cardKey, folderKey, count) {
     header.setAttribute("data-collapsed", "1");
   }
   return header;
+}
+
+// The priority icon at the end of every row, right of the text and before the edit
+// and remove buttons: a greyed-out "!" for none, one red "!" for high, two for
+// urgent. Clicking it cycles them (list.js). Fixed width, so the buttons line up
+// whichever a row has.
+const PRIORITY_TITLE = ["No priority: click to set", "High priority: click to change", "Urgent: click to change"];
+
+function buildPriorityMarker(item) {
+  const level = Math.min(item.priority || 0, 2);
+  const mark = el("button", `-mt-0.5 h-8 w-7 shrink-0 rounded-md flex items-center justify-center transition-colors ${level ? "text-red-500" : "text-neutral/25 hover:text-neutral/60"}`);
+  mark.type = "button";
+  mark.title = PRIORITY_TITLE[level];
+  mark.setAttribute("data-role", "priority");
+  for (let i = 0; i < Math.max(level, 1); i++) mark.append(el("i", "fa-solid fa-exclamation"));
+  return mark;
 }
 
 function buildRow(item, { checkable, cardKey, folder }) {
@@ -140,11 +159,11 @@ function buildRow(item, { checkable, cardKey, folder }) {
     labelEl.classList.toggle("line-through", !!item.done);
 
     row.append(cb, boxWrap, labelEl);
-    li.append(handle, row, edit, del);
+    li.append(handle, row, buildPriorityMarker(item), edit, del);
 
     if (!TIME_KEYS.includes(cardKey) && item.done) li.classList.add("opacity-30");
   } else {
-    li.append(handle, labelEl, edit, del);
+    li.append(handle, labelEl, buildPriorityMarker(item), edit, del);
   }
 
   return li;
