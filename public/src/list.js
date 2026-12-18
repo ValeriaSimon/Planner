@@ -7,7 +7,8 @@ import * as state from "./state.js";
 import { parseEntries, parseItemAndTags, normalizeFolderPath, capFirst, norm } from "./parsing.js";
 import { placeCaretEnd } from "./dom.js";
 import { renderCard } from "./render.js";
-import { makeSortable } from "./dragdrop.js";
+import { makeSortable, makeCardDropTarget } from "./dragdrop.js";
+import { moveBetweenCards } from "./cards.js";
 
 export function wireList(root, { checkable }) {
   if (root.__wiredList) return;
@@ -43,8 +44,10 @@ export function wireList(root, { checkable }) {
     }
   }
 
+  // A checked-off item doesn't count as a duplicate: otherwise "Milk" ticked
+  // earlier today silently blocks adding "Milk" again until it's cleared.
   function findDup(folder, normText) {
-    return getItems().some(it => (it.folder || "") === folder && norm(it.text) === normText);
+    return getItems().some(it => !it.done && (it.folder || "") === folder && norm(it.text) === normText);
   }
 
   function addItem(text, folder = "") {
@@ -148,7 +151,9 @@ export function wireList(root, { checkable }) {
       if (!text) { removeItem(itemId); return; }
 
       const parsed = parseItemAndTags(text, { isTimeCard });
-      const newText = capFirst(parsed.text || "");
+      // Edited down to just "#folder" (no text left): keep the original wording
+      // and only move it, rather than saving an empty item.
+      const newText = capFirst(parsed.text || "") || original;
       const destFolder = (!isTimeCard && parsed.folders && parsed.folders.length) ? parsed.folders[0] : null;
 
       mutateItems((items, { ensureFolder }) => {
@@ -157,7 +162,7 @@ export function wireList(root, { checkable }) {
         item.text = newText;
         if (destFolder !== null && String(item.folder || "") !== String(destFolder)) {
           const normText = norm(newText);
-          const dupIdx = items.findIndex(it => it.id !== itemId && (it.folder || "") === destFolder && norm(it.text) === normText);
+          const dupIdx = items.findIndex(it => it.id !== itemId && !it.done && (it.folder || "") === destFolder && norm(it.text) === normText);
           if (dupIdx >= 0) {
             const selfIdx = items.findIndex(it => it.id === itemId);
             if (selfIdx >= 0) items.splice(selfIdx, 1);
@@ -252,6 +257,12 @@ export function wireList(root, { checkable }) {
         items.push(...reordered);
       });
     },
+  });
+
+  // --- Drop an item from another card onto this one ---
+
+  makeCardDropTarget(root, cardKey, {
+    onDrop(fromKey, itemId, target) { moveBetweenCards(fromKey, itemId, cardKey, target); },
   });
 
   // --- Clear checked (checklist cards only; button is absent on time cards) ---

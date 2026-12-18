@@ -6,6 +6,7 @@ import { DRAWER_KEY, loadJSON, saveJSON, getPlannerDate, ymd } from "./storage.j
 import * as state from "./state.js";
 import { parseItemAndTags, normalizeFolderPath, displayFolder, capFirst } from "./parsing.js";
 import { el } from "./dom.js";
+import { placeItem } from "./cards.js";
 
 function readDrawer() { return loadJSON(DRAWER_KEY, []); }
 function writeDrawer(items) { saveJSON(DRAWER_KEY, items); }
@@ -43,19 +44,30 @@ function resolveDrawerTarget(raw, aliasMap) {
   return { text: capFirst(text), cardKey, folder };
 }
 
-function advanceDateOnce(ds, repeat) {
+// Month/year steps keep the ORIGINAL day-of-month, clamped to the length of the
+// month they land in. Plain setMonth() overflows instead (Jan 31 + 1 month =
+// Mar 3) and the drift is permanent: the item would then recur on the 3rd.
+function addMonthsClamped(ds, months, anchorDay) {
+  const [y, m] = ds.split("-").map(Number);
+  const total = y * 12 + (m - 1) + months;
+  const ny = Math.floor(total / 12), nm = total % 12;
+  const lastDay = new Date(ny, nm + 1, 0).getDate();
+  return ymd(new Date(ny, nm, Math.min(anchorDay, lastDay)));
+}
+function advanceDateOnce(ds, repeat, anchorDay) {
+  const day = anchorDay || Number(ds.slice(8, 10));
+  if (repeat === "monthly") return addMonthsClamped(ds, 1, day);
+  if (repeat === "yearly") return addMonthsClamped(ds, 12, day);
   const d = new Date(ds + "T00:00:00");
   if (repeat === "daily") d.setDate(d.getDate() + 1);
   else if (repeat === "weekly") d.setDate(d.getDate() + 7);
-  else if (repeat === "monthly") d.setMonth(d.getMonth() + 1);
-  else if (repeat === "yearly") d.setFullYear(d.getFullYear() + 1);
   return ymd(d);
 }
 // Loop until strictly past the landing date: a recurring item lands once per
 // catch-up and jumps straight to its next future occurrence.
-function fastForwardTargetDate(targetDate, repeat, ds) {
+export function fastForwardTargetDate(targetDate, repeat, ds, anchorDay) {
   let next = targetDate, guard = 0;
-  while (next <= ds && guard++ < 10000) next = advanceDateOnce(next, repeat);
+  while (next <= ds && guard++ < 10000) next = advanceDateOnce(next, repeat, anchorDay);
   return next;
 }
 
@@ -63,21 +75,7 @@ function fastForwardTargetDate(targetDate, repeat, ds) {
 // (e.g. a stale cardKey from a past HTML edit) — the item is left in the
 // drawer to retry on the next load.
 function landItem(item) {
-  const isBullets = !!document.querySelector(`[data-bullets][data-key="${item.cardKey}"]`);
-  const isChecklist = !isBullets && !!document.querySelector(`[data-checklist][data-key="${item.cardKey}"]`);
-  if (isBullets) {
-    state.mutateBullets(item.cardKey, (items) => { items.push({ text: item.text, folder: item.folder || "" }); });
-    return true;
-  }
-  if (isChecklist) {
-    state.mutate(item.cardKey, (card, { ensureFolder }) => {
-      card.items = card.items || [];
-      card.items.push({ text: item.text, done: false, folder: item.folder || "" });
-      if (item.folder) ensureFolder(item.folder);
-    });
-    return true;
-  }
-  return false;
+  return !!placeItem(item.cardKey, { text: item.text, folder: item.folder });
 }
 
 // On-or-before catch-up: an item lands the first time today's date reaches or
@@ -95,7 +93,7 @@ export function processDrawerForDate(ds) {
     changed = true;
     if (item.repeat && item.repeat !== "none") {
       item.lastLandedDate = ds;
-      item.targetDate = fastForwardTargetDate(item.targetDate, item.repeat, ds);
+      item.targetDate = fastForwardTargetDate(item.targetDate, item.repeat, ds, item.anchorDay);
       remaining.push(item);
     }
   });
@@ -190,7 +188,7 @@ export function wireDrawerModal() {
 
     const item = {
       id: drawerId(), rawText: raw, text, cardKey, folder,
-      targetDate, targetTime: null,
+      targetDate, anchorDay: Number(targetDate.slice(8, 10)), targetTime: null,
       repeat: repeatToggle?.checked ? (repeatSelect?.value || "daily") : "none",
       lastLandedDate: null,
       createdAt: new Date().toISOString(),

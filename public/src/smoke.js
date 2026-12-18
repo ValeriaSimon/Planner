@@ -3,6 +3,7 @@
 // previously-counted card decrements it.
 
 import * as state from "./state.js";
+import { stableStringify } from "./storage.js";
 import { svgCheck } from "./dom.js";
 
 function getCountEl() { return document.getElementById("smokescount"); }
@@ -25,9 +26,22 @@ export function reconcileSmokeCounted() {
   Object.keys(day).forEach((k) => {
     if (day[k] && typeof day[k].smoke === "boolean") counted[k] = day[k].smoke;
   });
-  state.mutateMeta((d) => { d.__smokeCounted = counted; });
+  // Only write when it actually changed: mutateMeta bumps __lastModified and
+  // queues a Firestore push, and doing that on every page load made merely
+  // opening the planner look like a fresh edit to the other device.
+  if (stableStringify(day.__smokeCounted || {}) !== stableStringify(counted)) {
+    state.mutateMeta((d) => { d.__smokeCounted = counted; });
+  }
   const n = Number.isFinite(day.__smokes) ? day.__smokes : 0;
   setSmokesCount(n);
+}
+
+// Re-read the smoke checkboxes and the counter from state (after the other
+// device's changes were adopted).
+export function refreshSmokeUI() {
+  document.querySelectorAll("[data-smoke]").forEach((c) => c.__repaint?.());
+  const n = state.getDay().__smokes;
+  setSmokesCount(Number.isFinite(n) ? n : 0);
 }
 
 export function wireSmoke(container) {
@@ -60,6 +74,13 @@ export function wireSmoke(container) {
   const initialChecked = !!state.getCard(cardKey)?.smoke;
   cb.checked = initialChecked;
   paint(initialChecked);
+
+  // Lets refreshSmokeUI() re-sync this checkbox after a remote snapshot lands.
+  container.__repaint = () => {
+    const checked = !!state.getCard(cardKey)?.smoke;
+    cb.checked = checked;
+    paint(checked);
+  };
 
   cb.addEventListener("change", () => {
     paint(cb.checked);

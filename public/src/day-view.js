@@ -9,7 +9,7 @@ import { wireList } from "./list.js";
 import { renderCard, updateClearCheckedVisibility } from "./render.js";
 import { wireTemplates } from "./templates.js";
 import { wireCountdown } from "./countdown.js";
-import { wireSmoke, wireSmokePlusButton, reconcileSmokeCounted } from "./smoke.js";
+import { wireSmoke, wireSmokePlusButton, reconcileSmokeCounted, refreshSmokeUI } from "./smoke.js";
 import { syncFromToday } from "./carryover.js";
 import { downloadDayViaHref } from "./backup.js";
 
@@ -143,7 +143,16 @@ export function initDayView(offset) {
     cardRoots.set(key, root);
   });
   state.setRenderer((cardKey) => renderCard(cardRoots.get(cardKey)));
-  state.setFullRefresh(() => cardRoots.forEach((root) => renderCard(root)));
+  // Also used when the other device's changes are adopted, so besides the item
+  // lists, re-apply the day-level UI state (card collapse, smoke breaks) too.
+  state.setFullRefresh(() => {
+    cardRoots.forEach((root) => renderCard(root));
+    cardRoots.forEach((root, key) => {
+      if (!state.TIME_KEYS.includes(key)) applyCollapsedUI(key, state.isManualCollapsed(key));
+    });
+    collapsePastTimeCards(offset);
+    refreshSmokeUI();
+  });
 
   setHeaderAndTitle(offset);
   updateGreeting();

@@ -8,10 +8,11 @@
 
 - **today.html** = Main planner for current day.  
   - `data-day-offset="0"`.  
-  - Provides daily cards (Morning, Daytime, Evening, Work, Home, Shopping, Food/Menu, Notes).  
+  - Provides daily cards (Morning, Daytime, Evening, Work, Planner, Home, Shopping, Food/Menu, Notes, plus the two partner "can you please..." cards).  
   - Includes buttons:  
     - Plan tomorrow (`tomorrow.html`).  
     - End day (archives today, sets tomorrow, triggers downloads).  
+    - Jump to today (only shown while the planner date trails the real date; see 4.6).  
     - Download today (exports JSON).  
     - Restore (imports JSON).
 
@@ -38,6 +39,9 @@ Stored in **localStorage** with Firebase sync:
 - `planner:YYYY-MM-DD:bullets:food` → array of bullet items.  
 - `planner:notes` → global notes (array).  
 - `planner:countdown` → { target, label }.  
+- `planner:drawer` → deferred/recurring items queue.  
+- `planner:templates:v1` → saved templates `{ name: [item text, ...] }`.  
+- `planner:unsynced:<key>` → fields still owed to Firestore (see 4.9).  
 
 Export format includes `{ version, date, day, bullets, notes }`.
 
@@ -57,14 +61,16 @@ Export format includes `{ version, date, day, bullets, notes }`.
   - Highlight current block (scale up) in Today view. (Functions: `highlightCurrentBlock()`)  
   - Collapse automatically once end time passes. (Functions: `collapsePastTimeCards()`, `cardEndHour()`, `getCardBoundary()`)  
   - No carryover: undone tasks stay on their own block and are never moved to the next block, to tomorrow, or archived by End Day.
-- **Other cards (Work, Home, Shopping, Food/Menu, Notes):**
+- **Other cards (Work, Planner, Home, Shopping, Food/Menu, Notes):**
   - Not time-bound.  
   - Manual collapse remembered in UI state. (Functions: `wireCarets()`, `applyCollapsedUI()`, `setManualCollapsed()`, `isManualCollapsed()`)  
+- **Planner card:** a regular folder checklist (key `planner`) for to-dos about the planner app itself, so they don't crowd the Work card. It carries over, backs up and is reachable from the drawer (`#planner`) exactly like Work.
 - **Checklists:**
   - Each item: checkbox, inline edit, drag-and-drop reorder.  
   - Supports `#tags` → folder grouping with headers. If multiple tags are present, a new item should be created within each folder. (Functions: `parseItemAndTags()`, `normalizeFolderPath()`, `ensureFolderHeader()`, `updateFolderCounts()`, `findDupInFolder()`, submit handler in `wireChecklist()`)  
   - Supports `-folderName` → delete folder command. (Functions: `parseFolderDelete()`, `deleteFolderCommand()`)  
   - While editing, typing `#folder` reroutes the item to that folder. (Functions: edit commit handler in `wireChecklist()`, `moveItemToFolder()`) 
+  - **Drag an item onto another card to move it there.** Grab the row (or its `⋮⋮` handle) and drop it on any other card; the target card gets a highlight while you hover. Dropping on a row puts it next to that row (top half = before, bottom half = after) in that row's folder; dropping on a folder header files it in that folder; dropping on empty card space appends it and keeps the item's own folder. Checked state carries over; time cards have no folders, so items land unfiled there. If the target already has an unchecked item with the same text and folder, the move just removes the dragged copy. Works on Today and Tomorrow between any cards, including the Notes/Food bullets cards. HTML5 drag-and-drop doesn't work on touch screens, so this is mouse-only (as is reordering). (Functions: `makeCardDropTarget()` in `dragdrop.js`, `moveBetweenCards()` / `placeItem()` in `cards.js`.) Typed `#tag` syntax never changes card: it only files an item into a folder *within* the card. The only tag-based card routing is the drawer's (`#planner`, `#shopping`, `#am`…), which applies when an item lands from the drawer.
   - “Clear checked” button removes checked tasks and archives them in `__clearedDone`. (Functions: `wireClearButtons()`, `wireClearButton()`; persistence via `snapshotDay()` / `snapshotDayImmediate()`)  
 - **Bullets (Food, Notes):**
   - Plain text entries with `#tags` folder support. If multiple tags are present, a new item should be created within each folder. (Functions: `wireBullets()` submit flow, `parseItemAndTags()`, `ensureFolderHeader()`)   
@@ -78,6 +84,7 @@ Export format includes `{ version, date, day, bullets, notes }`.
 - Folder button shows dropdown of saved templates.  
   - Apply = insert missing tasks.  
   - Delete = remove template.
+- Templates sync across devices (Firestore `users/{uid}/meta/templates`, stored as a list of `{ name, items }` because template names can't safely be field names). The first time a device syncs, templates already on it are merged with the server's (server wins on a name clash); after that the server copy is the truth, so deleting a template on one device sticks. A missing server doc never wipes local templates.
 
 ### 4.4 Smoke Breaks
 - Each time card has “Smoke break?” toggle.  
@@ -95,10 +102,17 @@ Export format includes `{ version, date, day, bullets, notes }`.
 
 ### 4.6 End Day
 - Archives today’s tasks.  
-- Carries incomplete items to tomorrow, except time-block cards (Morning/Daytime/Evening), which never carry over.  
+- Carries incomplete items to tomorrow, except time-block cards (Morning/Daytime/Evening), which never carry over. Uses the same carry-over rules as the Tomorrow view (`rollover.js`): an item you finished today is not carried, and registered empty folders carry too.  
 - Downloads two JSON files sequentially: today and tomorrow.  
 - Advances base date in localStorage.  
 - Redirects to refreshed Today view.
+- The planner date only ever moves forward. If the new date can't be pushed to Firestore (offline), End Day still completes and the date is re-pushed on the next load.
+
+### 4.6a Jump to today
+- Shown only while the planner date is behind the real calendar date ("N days behind").  
+- One click replaces N End Day clicks: runs End Day's carry-over hop by hop in memory from the planner date to the real today, writes only the real today, backs up the day being left (and the one after it), and sets the planner date to the real today.  
+- Morning/Daytime/Evening items never carry (same as End Day). The days in between are left as they were in localStorage.  
+- Drawer items due on or before the new date land on the next Today load (the drawer catches up on-or-before).  
 
 ### 4.7 Restore
 - Imports JSON backup.  
@@ -108,14 +122,22 @@ Export format includes `{ version, date, day, bullets, notes }`.
 
 ### 4.8 Tomorrow Sync
 - Tomorrow view auto-syncs carried tasks from Today, for all cards **except** the time-block cards (Morning/Daytime/Evening), which never carry over.
-- Runs on page load (Today and Tomorrow), and after every edit on Today (debounced ~200ms).
+- Runs when the Tomorrow view loads (the carry-over is recomputed from Today every time), and again as part of End Day.
 - Prevents duplicates by tracking `__carried` keys.
+
+## 4.9 Sync
+- Every local save diffs against what was previously persisted and records the changed fields in a durable ledger (`planner:unsynced:<key>` in localStorage, `sync-ledger.js`); a field is removed from the ledger only when Firestore acknowledges the write. Edits made before sign-in finished, while offline, or just before the tab closed are retried on the next save, when the connection returns, or at the next sign-in.
+- Incoming day snapshots are adopted unless they are older than the local copy (`__lastModified`); fields still owed to the server are kept locally. A device that was closed while the other one edited adopts the newer snapshot on load.
+- Pending debounced saves are flushed when the tab is hidden or closed.
+- Sync status dot (bottom-right corner, `sync-status.js`): grey = connecting, green = everything delivered, amber = a write is in flight, red with “Not synced — will retry” = changes are saved on this device only (offline, a failed push, or a listener error such as permission denied). Hidden on the sign-in page.
+- Synced documents: day docs, bullets, notes, countdown, drawer, templates, planner date.
+- Run the unit tests with `npm test`.
 
 ## 5. UI Behavior
 - All carets toggle collapse state with persistence.  
 - Folder headers show counts and can collapse all with Alt/Meta click.  
 - “Unfiled” folder is hidden unless items exist.  
-- Drag-and-drop works within and across folders (deduping duplicates).  
+- Drag-and-drop works within and across folders (deduping duplicates) and across cards.  
 - Inline edit with Enter=save, Escape=cancel.  
 - “Plan tomorrow” and “Back to current day” links switch offset.  
 - Download buttons always snapshot before saving.
@@ -123,17 +145,18 @@ Export format includes `{ version, date, day, bullets, notes }`.
 ## 6. Card Input Commands (typed syntax)
 Typed into a card's "Add" field before submitting, or inline while editing an existing item. (Functions: `parseMultilineEntries()`, `parseItemAndTags()`, `parseFolderDelete()`, `normalizeFolderPath()`.)
 
-### Folder cards — Work, Home, Shopping, Food/Menu, Notes
+### Folder cards — Work, Planner, Home, Shopping, Food/Menu, Notes
 Time cards (Morning/Daytime/Evening) don't support any of this — see below.
 
 - **Add a plain item** — type text, press Add (or Enter). No `#`/`-` syntax needed.
-- **Add multiple items at once** — separate with a comma or newline: `Milk, Eggs, Bread` adds three separate items in one submit.
+- **Add multiple items at once** — separate with a semicolon or newline: `Milk; Eggs; Bread` adds three separate items in one submit. (Commas are NOT separators, so `Milk, Eggs, Bread` is one item.)
 - **File an item into a folder** — append `#folderName`: `Buy a gift #ideas` creates/uses an "Ideas" folder and files the item there.
 - **File an item into multiple folders at once** — append more than one tag: `Book flights #travel #work` creates the same item once inside each folder.
-- **Share one tag across a batch** — if only the *last* item in a comma/newline batch carries a tag, it's applied to all the untagged ones before it: `Pasta, Tacos, Salad #dinner` files all three under "Dinner". Doesn't trigger if any earlier item already has its own tag.
+- **Share one tag across a batch** — if only the *last* item in a semicolon/newline batch carries a tag, it's applied to all the untagged ones before it: `Pasta, Tacos, Salad #dinner` files all three under "Dinner". Doesn't trigger if any earlier item already has its own tag.
+- **Re-adding a checked-off item** works: only unchecked items count as duplicates.
 - **Create an empty folder** — type just the tag with no item text: `#groceries` creates the "Groceries" header with nothing in it yet.
 - **Delete a folder** — `-folderName`: removes the folder header and moves any items inside it to Unfiled. `-unfiled` is blocked while Unfiled still has items.
-- **Move an existing item to a different folder** — click ✎ to edit, add/change the `#folder` tag in the text, then Enter (or click away) to commit — Escape cancels. Only the first tag found is used to reroute; editing without a `#tag` just updates the text and keeps the current folder.
+- **Move an existing item to a different folder** — click ✎ to edit, add/change the `#folder` tag in the text, then Enter (or click away) to commit — Escape cancels. Only the first tag found is used to reroute; editing without a `#tag` just updates the text and keeps the current folder. If you edit an item down to just a `#tag` the original text is kept and the item is only moved.
 - **Reorder or re-file by dragging** — drag an item's `⋮⋮` handle to reorder within a folder, or drop it under a different folder's header to re-file it.
 
 ### Folder name rules

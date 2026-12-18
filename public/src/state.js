@@ -5,6 +5,7 @@
 import {
   dayKey, bulletsKey, getPlannerDate, ymd,
   loadJSON, scheduleSave, saveNow as storageSaveNow, isSavePending,
+  persistQuiet, stableStringify,
 } from "./storage.js";
 
 export const TIME_KEYS = ["morning", "daytime", "evening"];
@@ -20,10 +21,30 @@ export function setRenderer(fn) { renderCard = fn; }
 export function setFullRefresh(fn) { fullRefresh = fn; }
 export function triggerFullRefresh() { fullRefresh?.(); }
 
+let idSeq = 0;
+function genId() { return `i${Date.now().toString(36)}${(idSeq++).toString(36)}`; }
+export function ensureIds(items) {
+  items.forEach(it => { if (!it.id) it.id = genId(); });
+}
+// Give every item in the day an id. Returns true if any were added.
+function assignDayIds(d) {
+  let added = false;
+  Object.values(d).forEach(card => {
+    if (card && Array.isArray(card.items)) {
+      card.items.forEach(it => { if (it && !it.id) { it.id = genId(); added = true; } });
+    }
+  });
+  return added;
+}
+
 export function loadDay(dayOffset) {
   offset = dayOffset;
   day = loadJSON(dayKey(offset), {}) || {};
   bulletCards.clear();
+  // Ids are created lazily, so older saved days have none. Persist them now
+  // (quietly: no Firestore push) so the first real save diffs only the user's
+  // edit instead of re-sending every card that merely gained ids.
+  if (assignDayIds(day)) persistQuiet(dayKey(offset), day);
   return day;
 }
 
@@ -130,10 +151,24 @@ export function mutateMeta(fn) {
   scheduleSave(dayKey(offset), day);
 }
 
-// Replace the whole day object: End Day promotion, Restore, or accepting a
-// newer remote snapshot. Caller is responsible for re-rendering after.
+// Replace the whole day object: End Day promotion, Restore. Caller is
+// responsible for re-rendering after.
 export function replaceDay(nextDay) {
   day = nextDay || {};
+}
+
+// Accept a remote snapshot of this page's day. Fields in `keepFields` (edits we
+// still owe the server) stay as they are locally. Returns true if anything
+// changed. The result is persisted quietly so it becomes the baseline the next
+// save diffs against, and is NOT pushed back to the server.
+export function adoptRemoteDay(remote, keepFields = new Set()) {
+  const next = structuredClone(remote || {});
+  keepFields.forEach((f) => { if (f in day) next[f] = day[f]; else delete next[f]; });
+  if (stableStringify(next) === stableStringify(day)) return false;
+  assignDayIds(next);
+  day = next;
+  persistQuiet(dayKey(offset), day);
+  return true;
 }
 
 // --- Bullets (Food: day-scoped: Notes: global) ---

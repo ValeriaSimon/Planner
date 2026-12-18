@@ -29,6 +29,18 @@ export function getPlannerDate(offset = 0) {
   d.setDate(d.getDate() + offset);
   return d;
 }
+// Whole calendar days from `from` to `to` (local dates; times of day ignored).
+export function daysBetween(from, to) {
+  const a = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+  const b = new Date(to.getFullYear(), to.getMonth(), to.getDate());
+  return Math.round((b - a) / 86400000);
+}
+// How many days the planner's "today" trails the real calendar date (<= 0 when
+// it's current or ahead). End Day only advances one day at a time, so after a
+// break this is the number of End Day clicks you'd otherwise need.
+export function daysBehindToday(now = new Date()) {
+  return daysBetween(getPlannerDate(0), now);
+}
 export function dayKey(offset = 0) {
   return `planner:${ymd(getPlannerDate(offset))}`;
 }
@@ -91,10 +103,50 @@ export function onSave(callback) {
 }
 
 export function saveJSON(key, value) {
-  const prev = cache.has(key) ? cache.get(key) : loadJSON(key, undefined);
+  // `prev` is what this key held the last time it was persisted, read straight
+  // from localStorage. It must NOT come from `cache`: state.js mutates its day
+  // object in place and scheduleSave() puts that very object in the cache, so a
+  // cache-derived prev is always identical to `value` and every Firestore patch
+  // computed from it comes out empty (edits silently never sync).
+  const prev = loadLocal(key, undefined);
   cache.set(key, value);
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { }
   subscribers.forEach(fn => { try { fn(key, prev, value); } catch (err) { console.error(err); } });
+}
+
+// Write to localStorage only: no cache change, no onSave notification. For
+// state that came FROM the server (an adopted remote snapshot) and so must not
+// be pushed back, but should become the baseline the next saveJSON diffs against.
+export function persistQuiet(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { }
+}
+
+// Templates are { name: [item text, ...] }. User-typed names can't safely be
+// Firestore field names (dots, slashes, leading/trailing "__"), so they travel as
+// a list of { name, items } entries instead.
+export function templatesToDoc(templates) {
+  return { list: Object.entries(templates || {}).map(([name, items]) => ({ name, items: Array.isArray(items) ? items : [] })) };
+}
+export function templatesFromDoc(data) {
+  const out = {};
+  (Array.isArray(data?.list) ? data.list : []).forEach((t) => {
+    if (t && typeof t.name === "string" && t.name) out[t.name] = Array.isArray(t.items) ? t.items : [];
+  });
+  return out;
+}
+// First sync from a device that already has templates of its own: keep both
+// sets (remote wins when the same name exists on both).
+export function mergeTemplates(local, remote) {
+  return { ...(local || {}), ...(remote || {}) };
+}
+
+// Top-level field diff between two day objects: which fields to write and which
+// to delete. Pure, so the sync layer's patch logic is testable without Firestore.
+export function diffTopLevel(prev, next) {
+  const p = prev || {}, n = next || {};
+  const changed = Object.keys(n).filter(k => stableStringify(p[k]) !== stableStringify(n[k]));
+  const removed = Object.keys(p).filter(k => !(k in n));
+  return { changed, removed };
 }
 
 // Seed the cache from a remote source (e.g. a Firestore snapshot) without
@@ -123,14 +175,17 @@ export function debounce(fn, ms = 300) {
 // live-refresh guard) avoid clobbering an edit that hasn't flushed yet.
 const timers = new Map();
 const pendingKeys = new Set();
+const pendingValues = new Map();
 
 export function scheduleSave(key, value, ms = 300) {
   cache.set(key, value);
   clearTimeout(timers.get(key));
   pendingKeys.add(key);
+  pendingValues.set(key, value);
   const t = setTimeout(() => {
     timers.delete(key);
     pendingKeys.delete(key);
+    pendingValues.delete(key);
     saveJSON(key, value);
   }, ms);
   timers.set(key, t);
@@ -139,8 +194,21 @@ export function saveNow(key, value) {
   clearTimeout(timers.get(key));
   timers.delete(key);
   pendingKeys.delete(key);
+  pendingValues.delete(key);
   saveJSON(key, value);
 }
 export function isSavePending(key) {
   return pendingKeys.has(key);
+}
+
+// Flush every debounced save right now. Hooked to pagehide / tab-hidden below so
+// an edit made in the last 300ms before closing the tab isn't lost.
+export function flushAllPending() {
+  [...pendingValues].forEach(([key, value]) => saveNow(key, value));
+}
+if (typeof window !== "undefined" && typeof document !== "undefined") {
+  window.addEventListener("pagehide", flushAllPending);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flushAllPending();
+  });
 }

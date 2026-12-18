@@ -23,7 +23,12 @@ export function wireCountdown(root) {
     });
   });
 
-  function readSaved() { return loadJSON(GLOBAL_COUNTDOWN_KEY, null); }
+  // A countdown without a usable target (e.g. the empty doc a reset leaves on
+  // the server) counts as "no countdown" instead of rendering NaN:NaN:NaN.
+  function readSaved() {
+    const v = loadJSON(GLOBAL_COUNTDOWN_KEY, null);
+    return v && Number.isFinite(v.target) ? v : null;
+  }
   function writeSaved(v) { saveJSON(GLOBAL_COUNTDOWN_KEY, v); }
 
   function showForm() { form.classList.remove("hidden"); view.classList.add("hidden"); root.classList.add("is-form"); root.classList.remove("is-view"); }
@@ -77,12 +82,27 @@ export function wireCountdown(root) {
     startTick();
   });
 
-  resetBtn?.addEventListener("click", () => {
-    localStorage.removeItem(GLOBAL_COUNTDOWN_KEY);
+  function clearView() {
     if (root.__cdTimer) clearInterval(root.__cdTimer);
     if (labelIn) labelIn.value = "";
     if (whenIn) whenIn.value = "";
     titleEl.textContent = "";
     showForm();
+  }
+
+  resetBtn?.addEventListener("click", () => {
+    // Go through saveJSON (not localStorage.removeItem) so the in-memory cache
+    // is cleared too and the reset reaches the other device.
+    writeSaved(null);
+    clearView();
+  });
+
+  // The other device set or reset the countdown.
+  document.addEventListener("planner:countdown-changed", () => {
+    const remote = readSaved();
+    if (!remote) { clearView(); return; }
+    if (labelIn) labelIn.value = remote.label || "";
+    if (whenIn) whenIn.value = toLocalDatetimeValue(new Date(remote.target));
+    startTick();
   });
 }

@@ -3,7 +3,8 @@
   "private": true,
   "version": "1.0.0",
   "scripts": {
-    "dev": "npx serve public -l 3000"
+    "dev": "npx serve public -l 3000",
+    "test": "node --test \"public/src/**/*.test.js\""
   },
   "dependencies": {
     "@tailwindcss/cli": "^4.1.11",

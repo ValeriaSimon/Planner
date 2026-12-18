@@ -147,8 +147,8 @@ export async function setArchiveRootHandle() {
   }
 }
 
-async function writeJSONToArchive(rootHandle, filename, payload) {
-  const monthDir = await rootHandle.getDirectoryHandle(monthYearFolderName(), { create: true });
+async function writeJSONToArchive(rootHandle, filename, payload, forDate = new Date()) {
+  const monthDir = await rootHandle.getDirectoryHandle(monthYearFolderName(forDate), { create: true });
   const fileHandle = await monthDir.getFileHandle(filename, { create: true });
   const writable = await fileHandle.createWritable();
   await writable.write(JSON.stringify(payload, null, 2));
@@ -158,7 +158,9 @@ async function writeJSONToArchive(rootHandle, filename, payload) {
 export async function archiveDay(rootHandle, offset) {
   const { filename, payload } = buildExport(offset);
   try {
-    await writeJSONToArchive(rootHandle, filename, payload);
+    // File the backup under the month of the day it contains, not the month it
+    // happens to be today (matters when archiving days that are already stale).
+    await writeJSONToArchive(rootHandle, filename, payload, getPlannerDate(offset));
   } catch (err) {
     console.warn("Archive write failed, falling back to download:", err);
     saveViaHref(filename, payload);

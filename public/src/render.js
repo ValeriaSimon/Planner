@@ -2,16 +2,9 @@
 // wires all behavior via delegated listeners on the card root, so a full
 // rebuild here never has to reattach per-item handlers.
 
-import { TIME_KEYS, getCard, getCardFolders, getBulletItems, getFolderCollapsed } from "./state.js";
+import { TIME_KEYS, getCard, getCardFolders, getBulletItems, getFolderCollapsed, ensureIds } from "./state.js";
 import { displayFolder } from "./parsing.js";
 import { el, svgCheck } from "./dom.js";
-
-let seq = 0;
-function genId() { return `i${Date.now().toString(36)}${(seq++).toString(36)}`; }
-
-function ensureIds(items) {
-  items.forEach(it => { if (!it.id) it.id = genId(); });
-}
 
 export function renderCard(root) {
   if (!root) return;
