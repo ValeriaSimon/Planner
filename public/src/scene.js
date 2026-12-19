@@ -38,7 +38,7 @@ export function wireScene() {
   const ambient = make("div", "ambient");
   ambient.setAttribute("aria-hidden", "true");
 
-  for (let i = 1; i <= 3; i++) {
+  for (let i = 1; i <= 5; i++) {
     const fly = make("div", "fly");
     const img = make("img", "");
     img.src = `images/butterfly_${kindOf(BUTTERFLY_KINDS)}.png`;
@@ -46,7 +46,7 @@ export function wireScene() {
     fly.append(img);
     ambient.append(fly);
   }
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 18; i++) {
     const petal = make("div", "petal", `--s:${rand(1.1, 1.9).toFixed(2)}rem`);
     const img = make("img", "");
     img.src = `images/petals_${kindOf(PETAL_KINDS)}.png`;
@@ -54,7 +54,7 @@ export function wireScene() {
     petal.append(img);
     ambient.append(petal);
   }
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 30; i++) {
     ambient.append(make("div", "firefly", `--dur:${rand(6, 13).toFixed(1)}s;--delay:${(-rand(0, 12)).toFixed(1)}s`));
   }
 

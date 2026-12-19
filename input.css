@@ -651,8 +651,8 @@ html[data-band="pm"] .bg img[data-band="pm"] { opacity: 1; }
 .dock-btn.planner-btn:hover:not(.drop-hot) svg { filter: none; }
 .dock-btn.planner-btn { width: auto; height: auto; padding: .35rem .7rem; border-radius: 2rem; display: flex; align-items: center; justify-content: center; gap: .45rem; font-family: var(--font-main); font-size: 1.2rem; line-height: 1.2; }
 .planner-btn svg { flex: none; }
-/* The box sits flush on the fridge's top right corner (a child of .frame, sized by its width; the box's and the fridge's side margins happen to match, so right: 0 lines the two edges up): 5% of the frame is the fridge image's top margin plus the margin under the box's wood. */
-.box-pic { position: absolute; right: 0; bottom: calc(100% - 5%); width: 78%; transform-origin: bottom right; padding: 0; background: none; border: 0; transition: transform .25s; z-index: 1; }
+/* The box sits flush on the fridge's top right corner (a child of .frame, sized by its width; the box's and the fridge's side margins happen to match, so right: 0 lines the two edges up): 8% of the frame covers the fridge image's top margin and the margin under the box's wood, and settles it a little onto the fridge. */
+.box-pic { position: absolute; right: 0; bottom: calc(100% - 8%); width: 78%; transform-origin: bottom right; padding: 0; background: none; border: 0; transition: transform .25s; z-index: 1; }
 .box-pic:hover { transform: scale(1.05); }
 .box-pic img { width: 100%; display: block; filter: drop-shadow(0 .4rem .5rem rgba(0, 0, 0, .28)); pointer-events: none; }
 .box-pic .badge { position: absolute; right: .2rem; top: .2rem; display: grid; place-items: center; min-width: 1.3rem; height: 1.3rem; padding: 0 .3rem; border-radius: .7rem; font-family: var(--font-main); font-size: .75rem; line-height: 1; }

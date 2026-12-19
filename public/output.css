@@ -1947,7 +1947,7 @@ html[data-band="am"] .bg img[data-band="am"], html[data-band="mid"] .bg img[data
 .box-pic {
   position: absolute;
   right: 0;
-  bottom: calc(100% - 5%);
+  bottom: calc(100% - 8%);
   width: 78%;
   transform-origin: bottom right;
   padding: 0;
