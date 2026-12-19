@@ -6,7 +6,7 @@
 import { makeCardDropTarget } from "./dragdrop.js";
 import { moveBetweenCards } from "./cards.js";
 import * as state from "./state.js";
-import { displayFolder } from "./parsing.js";
+import { displayFolder, orderFolders } from "./parsing.js";
 
 const PLANNER_KEY = "planner";
 
@@ -46,10 +46,11 @@ export function wirePlannerPopup() {
   const copyBtn = overlay.querySelector("[data-copy-all]");
   copyBtn?.addEventListener("click", async () => {
     const items = state.getCard(PLANNER_KEY)?.items || [];
-    const folders = [...new Set(items.map((it) => it.folder || ""))];
+    const folders = orderFolders(items.map((it) => it.folder || ""));
     const lines = [];
     folders.forEach((f) => {
-      if (f) lines.push("", `${displayFolder(f)}:`);
+      // a parent with nothing of its own needs no heading: its subfolders name it
+      if (f && items.some((it) => it.folder === f)) lines.push("", `${displayFolder(f)}:`);
       items.filter((it) => (it.folder || "") === f).forEach((it) => {
         const bang = "!".repeat(Math.min(it.priority || 0, 2));
         const count = it.count >= 2 ? ` x${it.count}` : "";

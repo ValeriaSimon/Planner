@@ -7,6 +7,7 @@ import {
   loadJSON, scheduleSave, saveNow as storageSaveNow, isSavePending,
   persistQuiet, stableStringify,
 } from "./storage.js";
+import { folderLineage } from "./parsing.js";
 
 export const TIME_KEYS = ["morning", "daytime", "evening"];
 const FOLDER_HEADERS_KEY = "__folderHeaders";
@@ -123,7 +124,8 @@ export function getCardFolders(cardKey) {
 function ensureCardFolder(cardKey, folderKey) {
   const headers = day[FOLDER_HEADERS_KEY] || (day[FOLDER_HEADERS_KEY] = {});
   const list = headers[cardKey] || (headers[cardKey] = []);
-  if (!list.includes(folderKey)) list.push(folderKey);
+  // a subfolder brings its parents with it
+  folderLineage(folderKey).forEach((f) => { if (!list.includes(f)) list.push(f); });
 }
 function setCardFolders(cardKey, order) {
   const headers = day[FOLDER_HEADERS_KEY] || (day[FOLDER_HEADERS_KEY] = {});

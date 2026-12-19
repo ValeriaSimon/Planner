@@ -3,7 +3,7 @@
 // rebuild here never has to reattach per-item handlers.
 
 import { TIME_KEYS, getCard, getCardFolders, getBulletItems, getFolderCollapsed, ensureIds } from "./state.js";
-import { displayFolder, sortByPriority } from "./parsing.js";
+import { displayFolder, sortByPriority, orderFolders, inFolder, folderDepth, folderLineage } from "./parsing.js";
 import { el, svgCheck } from "./dom.js";
 import { isCounter, progressOf } from "./counter.js";
 
@@ -65,37 +65,47 @@ function drawCard(root) {
   // Folder order: persisted registry first (checklist cards only — bullets have
   // no persisted empty-folder registry, matching the pre-rewrite app), then any
   // folder discovered in items that isn't registered yet, in first-seen order.
-  const order = checkable ? getCardFolders(cardKey).slice() : [];
-  items.forEach(it => {
-    const f = it.folder || "";
-    if (!order.includes(f)) order.push(f);
-  });
-  if (!order.includes("")) order.push("");
+  // Subfolders follow their parent's own items.
+  const known = checkable ? getCardFolders(cardKey).slice() : [];
+  items.forEach(it => known.push(it.folder || ""));
+  known.push("");
 
-  order.forEach(folderKey => {
-    const inFolder = items.filter(it => (it.folder || "") === folderKey);
-    const header = buildFolderHeader(cardKey, folderKey, inFolder.length);
-    if (folderKey === "" && inFolder.length === 0) header.classList.add("hidden");
+  orderFolders(known).forEach(folderKey => {
+    const own = items.filter(it => (it.folder || "") === folderKey);
+    // a folder's count includes what is in its subfolders
+    const total = items.filter(it => inFolder(it.folder || "", folderKey)).length;
+    const header = buildFolderHeader(cardKey, folderKey, total);
+    if (folderKey === "" && total === 0) header.classList.add("hidden");
+    // collapsing a folder hides everything inside it, subfolders included
+    const lineage = folderLineage(folderKey);
+    if (lineage.slice(0, -1).some(f => getFolderCollapsed(cardKey, f))) header.classList.add("hidden");
     list.appendChild(header);
 
-    const collapsed = getFolderCollapsed(cardKey, folderKey);
+    const collapsed = lineage.some(f => getFolderCollapsed(cardKey, f));
     // Non-time checklist cards sink checked items to the bottom of their own
     // folder group; bullets have no checked state; time cards never reach here.
     // Within a folder the urgent items come first, then high, then the rest; each
     // tier keeps its own order, so dragging only reorders within a tier.
-    const ranked = rank(cardKey, inFolder);
+    const ranked = rank(cardKey, own);
     const ordered = checkable
       ? [...ranked.filter(it => !it.done), ...ranked.filter(it => it.done)]
       : ranked;
     ordered.forEach(item => {
       const row = buildRow(item, { checkable, cardKey, folder: folderKey });
       if (collapsed) row.classList.add("hidden");
+      indent(row, folderKey);
       list.appendChild(row);
     });
   });
 
   updateClearCheckedVisibility(root);
   return { cardKey, items };
+}
+
+// Each level of subfolder sits a step further in.
+function indent(li, folderKey) {
+  const depth = folderDepth(folderKey);
+  if (depth) li.style.marginLeft = `${depth}rem`;
 }
 
 // Shown only when the card is expanded and has at least one checked item.
@@ -115,10 +125,11 @@ function buildFolderHeader(cardKey, folderKey, count) {
   const header = el("li", "folder-head");
   header.setAttribute("data-folder-header", folderKey || "__none");
   header.draggable = true;
+  indent(header, folderKey);
 
   const left = el("div", "flex items-center gap-2");
   const caret = el("i", "fa-solid fa-caret-up collapseFolderCaret");
-  const name = el("span", "folder-name", folderKey ? displayFolder(folderKey) : "Unfiled");
+  const name = el("span", "folder-name", displayFolder(folderKey.split(">").pop()));
   left.append(caret, name);
 
   const countEl = el("span", "folder-count", String(count));

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalizeFolderPath, displayFolder, parseItemAndTags, parseFolderDelete, parseEntries, expandTargets, regroupByFolder, capFirst, takePriority, takeCount, sortByPriority } from "./parsing.js";
+import { normalizeFolderPath, displayFolder, parseItemAndTags, parseFolderDelete, parseEntries, expandTargets, regroupByFolder, capFirst, takePriority, takeCount, sortByPriority, orderFolders, moveFolder, inFolder } from "./parsing.js";
 
 // What a page would build from its cards (cards.js cardAliases): name -> data-key.
 const ROUTES = new Map([["work", "work"], ["home", "home"], ["shopping", "shopping"], ["am", "morning"], ["pm", "evening"]]);
@@ -189,4 +189,32 @@ test("capFirst: only first character of first word", () => {
   assert.equal(capFirst("buy milk"), "Buy milk");
   assert.equal(capFirst(""), "");
   assert.equal(capFirst("  already Capped"), "Already Capped");
+});
+
+test("subfolders: #folder>subfolder is one tag holding the whole path", () => {
+  assert.deepEqual(parseItemAndTags("Fix tap #Home>Repairs"), { text: "Fix tap", folders: ["home>repairs"], routes: [] });
+  assert.deepEqual(parseItemAndTags("Fix tap #home > big jobs").folders, ["home>big"], "a name with spaces is typed with hyphens");
+  assert.equal(normalizeFolderPath("Home > Big Jobs"), "home>big-jobs");
+  assert.equal(normalizeFolderPath("home>>x>"), "home>x");
+  assert.equal(displayFolder("home>big-jobs"), "Home › Big Jobs");
+});
+
+test("subfolders: -folder>subfolder deletes, an arrow in text does not", () => {
+  assert.equal(parseFolderDelete("-home>repairs"), "home>repairs");
+  assert.equal(parseFolderDelete("-> call the bank"), null);
+});
+
+test("orderFolders: subfolders follow their parent, missing parents are filled in", () => {
+  assert.deepEqual(orderFolders(["a", "b", "a>x", "c>y>z", ""]), ["a", "a>x", "b", "c", "c>y", "c>y>z", ""]);
+  assert.equal(inFolder("ab", "a"), false);
+  assert.equal(inFolder("a>x", ""), false);
+});
+
+test("moveFolder: folders move with their subfolders, among siblings only", () => {
+  const keys = ["a", "a>x", "a>y", "b", "b>z", ""];
+  assert.deepEqual(moveFolder(keys, "a", "b>z").order, ["b", "b>z", "a", "a>x", "a>y", ""]);
+  assert.deepEqual(moveFolder(keys, "b", "a").order, ["b", "b>z", "a", "a>x", "a>y", ""]);
+  assert.deepEqual(moveFolder(keys, "a>y", "a>x").order, ["a", "a>y", "a>x", "b", "b>z", ""]);
+  assert.equal(moveFolder(keys, "a>x", "b"), null);
+  assert.equal(moveFolder(keys, "a", "a>x"), null);
 });

@@ -10,7 +10,7 @@
 
 import * as state from "./state.js";
 import { cardKind, cardAliases, cardChoices } from "./cards.js";
-import { parseItemAndTags, normalizeFolderPath, displayFolder } from "./parsing.js";
+import { parseItemAndTags, normalizeFolderPath, displayFolder, orderFolders } from "./parsing.js";
 import { el } from "./dom.js";
 
 const MAX_SHOWN = 8;
@@ -23,7 +23,7 @@ function foldersOf(cardKey) {
   const found = new Set(kind === "checklist" ? state.getCardFolders(cardKey) : []);
   items.forEach((it) => found.add(it.folder || ""));
   found.delete("");
-  return [...found];
+  return orderFolders([...found]);
 }
 
 function candidates(line, here) {
@@ -35,7 +35,9 @@ function candidates(line, here) {
 // Folders matching what's typed after the "#": those starting with it first, then
 // those containing it. A lone exact match has nothing left to complete.
 function matches(all, typed) {
-  const q = normalizeFolderPath(typed);
+  // a trailing ">" asks for that folder's subfolders
+  const name = normalizeFolderPath(typed);
+  const q = name && typed.endsWith(">") ? `${name}>` : name;
   if (!q) return all.slice(0, MAX_SHOWN);
   const starts = all.filter((f) => f.startsWith(q));
   const inside = all.filter((f) => !f.startsWith(q) && f.includes(q));

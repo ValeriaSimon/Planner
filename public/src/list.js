@@ -4,7 +4,7 @@
 // so both are driven by the same wireList(root, { checkable }).
 
 import * as state from "./state.js";
-import { parseEntries, parseItemAndTags, normalizeFolderPath, capFirst, norm, regroupByFolder } from "./parsing.js";
+import { parseEntries, parseItemAndTags, normalizeFolderPath, capFirst, norm, regroupByFolder, inFolder, parentFolder } from "./parsing.js";
 import { placeCaretEnd } from "./dom.js";
 import { renderCard, holdRowOrder, releaseRowOrder } from "./render.js";
 import { makeSortable, makeCardDropTarget } from "./dragdrop.js";
@@ -83,21 +83,23 @@ export function wireList(root, { checkable }) {
       return;
     }
 
-    const exists = checkable
-      ? state.getCardFolders(cardKey).includes(path) || getItems().some(it => (it.folder || "") === path)
-      : getItems().some(it => (it.folder || "") === path);
-    if (!exists) return;
+    // The folder goes along with its subfolders; their items move up to its parent
+    // (Unfiled for a top-level folder).
+    const registered = checkable ? state.getCardFolders(cardKey) : [];
+    const gone = [...new Set([...registered, ...getItems().map(it => it.folder || "")])].filter(f => inFolder(f, path));
+    if (!gone.length) return;
 
     mutateItems((items, { removeFolder }) => {
-      const keptTexts = new Set(items.filter(it => (it.folder || "") === "").map(it => norm(it.text)));
+      const parent = parentFolder(path);
+      const keptTexts = new Set(items.filter(it => (it.folder || "") === parent).map(it => norm(it.text)));
       for (let i = items.length - 1; i >= 0; i--) {
         const it = items[i];
-        if ((it.folder || "") !== path) continue;
+        if (!inFolder(it.folder || "", path)) continue;
         const n = norm(it.text);
         if (keptTexts.has(n)) items.splice(i, 1);
-        else { it.folder = ""; keptTexts.add(n); }
+        else { it.folder = parent; keptTexts.add(n); }
       }
-      removeFolder(path);
+      gone.forEach(removeFolder);
     });
   }
 
@@ -232,7 +234,7 @@ export function wireList(root, { checkable }) {
     if (copyBtn && header) {
       const key = header.dataset.folderHeader === "__none" ? "" : header.dataset.folderHeader;
       const lines = getItems()
-        .filter((it) => (it.folder || "") === key && !it.done)
+        .filter((it) => inFolder(it.folder || "", key) && !it.done)
         .map((it) => (it.count >= 2 ? `${it.text} x${it.count}` : it.text));
       const label = copyBtn.textContent;
       navigator.clipboard.writeText(lines.join("\n"))

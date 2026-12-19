@@ -7,6 +7,8 @@
 // onto an empty folder's header inside the same list (there's nothing there to
 // drop on); dropping anywhere else on a different card appends to that card.
 
+import { inFolder, moveFolder } from "./parsing.js";
+
 let dragSrc = null;
 let dragFromKey = "";
 let dragFolder = null; // while a folder header is dragged: that folder's key ("" = Unfiled)
@@ -63,7 +65,11 @@ export function makeSortable(listEl, { onReorder, onReorderFolders }) {
       dragSrc = header;
       dragFolder = key;
       dragFromKey = header.closest("[data-key]")?.dataset.key || "";
-      dragGroup = [header, ...[...listEl.querySelectorAll("li[data-item-id]")].filter((r) => (r.dataset.folder || "") === key)];
+      // its rows, and its subfolders with theirs
+      dragGroup = [
+        ...headers().filter((h) => inFolder(headerKey(h), key)),
+        ...[...listEl.querySelectorAll("li[data-item-id]")].filter((r) => inFolder(r.dataset.folder || "", key)),
+      ];
       dragGroup.forEach((n) => n.classList.add("opacity-50"));
       e.dataTransfer.effectAllowed = "move";
       e.dataTransfer.setData("text/plain", `folder:${key}`);
@@ -88,10 +94,11 @@ export function makeSortable(listEl, { onReorder, onReorderFolders }) {
     if (!mine()) return; // another card's item: the card-level handler takes it
     if (dragFolder !== null) {
       const over = folderAt(e.target);
-      if (!over || over.key === dragFolder) { clearHot(); return; }
+      const move = over && moveFolder(headers().map(headerKey), dragFolder, over.key);
+      if (!move) { clearHot(); return; }
       e.preventDefault();
       e.dataTransfer.dropEffect = "move";
-      const target = over.header || headers().find((h) => headerKey(h) === over.key);
+      const target = headers().find((h) => headerKey(h) === move.target);
       if (target && hotCard !== target) { clearHot(); target.classList.add(HOT); hotCard = target; }
       return;
     }
@@ -110,17 +117,13 @@ export function makeSortable(listEl, { onReorder, onReorderFolders }) {
     if (dragFolder !== null) {
       // Dropped on another folder (its header or one of its rows): the dragged
       // folder takes that folder's place, after it when moving down, before it
-      // when moving up.
+      // when moving up. A subfolder only moves among its siblings.
       const over = folderAt(e.target);
-      if (!over || over.key === dragFolder) return;
-      const order = headers().map(headerKey);
-      const from = order.indexOf(dragFolder), to = order.indexOf(over.key);
-      if (from < 0 || to < 0) return;
+      const move = over && moveFolder(headers().map(headerKey), dragFolder, over.key);
+      if (!move) return;
       e.preventDefault();
-      order.splice(from, 1);
-      order.splice(to, 0, dragFolder);
       endDrag();
-      onReorderFolders?.(order);
+      onReorderFolders?.(move.order);
       return;
     }
     const li = e.target.closest("li[data-item-id]");

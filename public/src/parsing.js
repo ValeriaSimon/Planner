@@ -14,11 +14,18 @@ export function capFirst(s) {
   return s ? s[0].toLocaleUpperCase() + s.slice(1) : s;
 }
 
-// Normalize a raw "#tag" -> a folder key: lowercase, spaces/junk -> hyphens,
-// capped length. "" (and "unfiled") both mean Unfiled.
+// A subfolder's key is its whole path, "home>repairs".
+const SEP = ">";
+
+// Normalize a raw "#tag" -> a folder key: each ">"-separated name lowercased,
+// spaces/junk -> hyphens, capped length. "" (and "unfiled") both mean Unfiled.
 export function normalizeFolderPath(raw) {
   if (!raw) return "";
-  let s = String(raw).replace(/^#+/, "").replace(ALLOWED_CHARS, " ").trim();
+  return String(raw).replace(/^#+/, "").split(SEP).map(normalizeFolderName).filter(Boolean).join(SEP);
+}
+
+function normalizeFolderName(raw) {
+  let s = raw.replace(ALLOWED_CHARS, " ").trim();
   s = s.replace(/\s+/g, " ").toLowerCase();
   s = s.replace(/\s+/g, "-").replace(/-+/g, "-").replace(/^[-_]+|[-_]+$/g, "");
   if (!s || s === "unfiled") return "";
@@ -26,11 +33,55 @@ export function normalizeFolderPath(raw) {
   return s;
 }
 
-// Display a folder key as a title: hyphens -> spaces, each word capitalized.
+// Display a folder key as a title: hyphens -> spaces, each word capitalized,
+// a subfolder as "Home › Repairs".
 export function displayFolder(path) {
   if (!path) return "Unfiled";
-  const s = String(path).replace(/[-_]+/g, " ").trim();
-  return s.split(/\s+/).map(capFirst).join(" ");
+  const title = (name) => name.replace(/[-_]+/g, " ").trim().split(/\s+/).map(capFirst).join(" ");
+  return String(path).split(SEP).map(title).join(" › ");
+}
+
+// "home>repairs" sits in "home"; a top-level folder (and Unfiled) in "".
+export const parentFolder = (key) => key.slice(0, Math.max(key.lastIndexOf(SEP), 0));
+export const folderDepth = (key) => key.split(SEP).length - 1;
+// Is `key` the folder `folder` itself, or somewhere inside it? Unfiled holds no subfolders.
+export const inFolder = (key, folder) => key === folder || (folder !== "" && key.startsWith(folder + SEP));
+// A folder and every folder above it, outermost first: "a>b" -> ["a", "a>b"].
+export function folderLineage(key) {
+  const names = key.split(SEP);
+  return names.map((_, i) => names.slice(0, i + 1).join(SEP));
+}
+
+// Folder keys in the order they are shown: every folder followed by its
+// subfolders, siblings in first-seen order, missing parents filled in.
+export function orderFolders(keys) {
+  const children = new Map(); // parent key -> Set of child keys
+  keys.forEach((key) => folderLineage(key).forEach((k) => {
+    const parent = parentFolder(k);
+    if (!children.has(parent)) children.set(parent, new Set());
+    children.get(parent).add(k);
+  }));
+  const out = [];
+  const walk = (key) => { out.push(key); if (key) children.get(key)?.forEach(walk); };
+  children.get("")?.forEach(walk);
+  return out;
+}
+
+// Folder `from` dragged onto folder `to`: it takes the place of its sibling that
+// is, or holds, `to`, bringing its subfolders. Returns { target, order }, or null
+// when there is no such sibling (folders only reorder within their parent).
+export function moveFolder(keys, from, to) {
+  const order = orderFolders(keys);
+  const target = folderLineage(to).find((k) => parentFolder(k) === parentFolder(from));
+  if (target === undefined || target === from) return null;
+  const a = order.indexOf(from), b = order.indexOf(target);
+  if (a < 0 || b < 0) return null;
+  const block = order.filter((k) => inFolder(k, from));
+  const rest = order.filter((k) => !inFolder(k, from));
+  // moving down: after the target and everything in it; moving up: before it
+  const at = a < b ? rest.findLastIndex((k) => inFolder(k, target)) + 1 : rest.indexOf(target);
+  rest.splice(at, 0, ...block);
+  return { target, order: rest };
 }
 
 // The syntax, the same everywhere an item is typed (a card's input, editing an
@@ -118,6 +169,7 @@ export function parseItemAndTags(line, { isTimeCard = false, routes = null } = {
   const text = s.slice(0, i).trim();
 
   const raw = s.slice(i)
+    .replace(/\s*>\s*/g, SEP) // "#home > repairs" is one tag
     .split(/(\s+)/)
     .map(x => x.trim())
     .filter(Boolean)
@@ -156,9 +208,9 @@ export function expandTargets({ folders = [], routes = [] }, here = null, timeKe
   return out;
 }
 
-// "-folderName" command => delete that folder.
+// "-folderName" (or "-folder>subfolder") command => delete that folder.
 export function parseFolderDelete(line) {
-  const m = String(line || "").trim().match(/^-\s*([a-z0-9 _\-\/']+)\s*$/i);
+  const m = String(line || "").trim().match(/^-\s*([a-z0-9 _\-\/']+(?:>[a-z0-9 _\-\/']+)*)\s*$/i);
   return m ? m[1].toLowerCase() : null;
 }
 
